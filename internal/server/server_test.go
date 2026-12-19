@@ -107,8 +107,45 @@ func TestFullGame(t *testing.T) {
 	}
 
 	var state map[string]any
+	seen := map[string]bool{}
 	for i := 0; i < 400; i++ {
 		state = r["state"].(map[string]any)
+		// the language-neutral fields the client words in the player's language
+		for _, e := range r["events"].([]any) {
+			ev := e.(map[string]any)
+			switch ev["t"] {
+			case "xp":
+				if ev["key"] == nil || ev["key"] == "" {
+					t.Errorf("xp event without key: %v", ev)
+				}
+				seen["xp"] = true
+			case "win":
+				if ev["potIndex"] == nil || ev["potCount"] == nil {
+					t.Errorf("win event without pot index: %v", ev)
+				}
+				if ev["desc"] != nil && ev["hand"] == nil {
+					t.Errorf("win event without hand code: %v", ev)
+				}
+			case "showdown":
+				for _, h := range ev["hands"].([]any) {
+					if h.(map[string]any)["hand"] == nil {
+						t.Errorf("showdown hand without code: %v", h)
+					}
+				}
+				seen["showdown"] = true
+			case "street", "board":
+				if ev["index"] == nil {
+					t.Errorf("%s event without index: %v", ev["t"], ev)
+				}
+			case "say":
+				if ev["quip"] == nil || ev["n"] == nil {
+					t.Errorf("say event without quip: %v", ev)
+				}
+			}
+		}
+		if state["handDesc"] != nil && state["handCode"] == nil {
+			t.Errorf("state has handDesc but no handCode")
+		}
 		phase, _ := state["phase"].(string)
 		if phase == "gameOver" {
 			break
@@ -143,10 +180,16 @@ func TestFullGame(t *testing.T) {
 			Name       string `json:"name"`
 			Score      int64  `json:"score"`
 			Difficulty string `json:"difficulty"`
+			Outcome    string `json:"outcome"`
+			Place      int    `json:"place"`
 		} `json:"entries"`
 	}
 	json.NewDecoder(res.Body).Decode(&list)
-	if len(list.Entries) != 1 || list.Entries[0].Name != "Tester" || list.Entries[0].Difficulty != "superEasy" {
+	if !seen["xp"] || !seen["showdown"] {
+		t.Errorf("the game produced no xp or showdown events: %v", seen)
+	}
+	if len(list.Entries) != 1 || list.Entries[0].Name != "Tester" || list.Entries[0].Difficulty != "superEasy" ||
+		list.Entries[0].Outcome == "" || list.Entries[0].Place == 0 {
 		t.Fatalf("scores: %+v", list)
 	}
 }

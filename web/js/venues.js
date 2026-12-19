@@ -8,6 +8,7 @@
 // pre-rendered once per size/venue into an offscreen canvas; each frame only
 // blits that layer and draws the animated lights on top.
 
+import { t } from './i18n.js';
 import { makeCanvas, rng, rgba, vignette, grade, grain, depthOfField, ellipseGlow } from './venues/kit.js';
 import vegas from './venues/vegas.js';
 import kitchen from './venues/kitchen.js';
@@ -23,53 +24,73 @@ const CAPS = '"Cinzel", "Playfair Display", Georgia, serif';
 const WEST = '"Rye", "Playfair Display", Georgia, serif';
 const SANS = '"Inter", system-ui, sans-serif';
 
-/** Venue metadata. Colours drive the CSS table (felt, rail) and UI accents. */
+/**
+ * Venue metadata. Display texts (name, short, description) are looked up in
+ * the i18n dictionaries by id. Colours drive the CSS table (felt, rail)
+ * and UI accents.
+ */
 export const VENUES = [
   {
-    id: 'vegas', name: 'Las Vegas Strip', short: 'Vegas',
-    description: 'A glittering casino floor at midnight – neon, slot machines and the hum of fortune.',
+    id: 'vegas',
+    get name() { return t('venue.vegas.name'); },
+    get short() { return t('venue.vegas.short'); },
+    get description() { return t('venue.vegas.desc'); },
     felt: '#9e1b2f', feltDark: '#560a18', rail: '#1e1214', railDark: '#090405', accent: '#f6c445',
     font: SERIF, music: 'vegas',
   },
   {
-    id: 'kitchen', name: 'Backroom behind the Kitchen', short: 'Kitchen',
-    description: 'Past the steaming pots and the cook who saw nothing: one swinging lamp, one table, no questions.',
+    id: 'kitchen',
+    get name() { return t('venue.kitchen.name'); },
+    get short() { return t('venue.kitchen.short'); },
+    get description() { return t('venue.kitchen.desc'); },
     felt: '#44704a', feltDark: '#1e3a25', rail: '#5c3b24', railDark: '#2c1b0f', accent: '#e8b85c',
     font: SERIF, music: 'kitchen',
   },
   {
-    id: 'cellar', name: 'The Wine Cellar', short: 'Cellar',
-    description: 'Under stone vaults among old barrels and dusty vintages, by the light of a few candles.',
+    id: 'cellar',
+    get name() { return t('venue.cellar.name'); },
+    get short() { return t('venue.cellar.short'); },
+    get description() { return t('venue.cellar.desc'); },
     felt: '#6b1528', feltDark: '#320710', rail: '#3d2617', railDark: '#190d07', accent: '#dcaa4c',
     font: CAPS, music: 'cellar',
   },
   {
-    id: 'saloon', name: 'Wild West Saloon', short: 'Saloon',
-    description: 'Dusty sunlight, swinging doors and a piano in the corner. Keep your hands above the table.',
+    id: 'saloon',
+    get name() { return t('venue.saloon.name'); },
+    get short() { return t('venue.saloon.short'); },
+    get description() { return t('venue.saloon.desc'); },
     felt: '#2f6a3a', feltDark: '#14381c', rail: '#5e3518', railDark: '#2a160a', accent: '#eab04c',
     font: WEST, music: 'saloon',
   },
   {
-    id: 'riverboat', name: 'Mississippi Riverboat', short: 'Riverboat',
-    description: 'Brass, mahogany and a moonlit river sliding past the portholes of a paddle-steamer salon.',
+    id: 'riverboat',
+    get name() { return t('venue.riverboat.name'); },
+    get short() { return t('venue.riverboat.short'); },
+    get description() { return t('venue.riverboat.desc'); },
     felt: '#0e6a4e', feltDark: '#053626', rail: '#5f1f13', railDark: '#2a0b05', accent: '#d8ac52',
     font: SERIF, music: 'riverboat',
   },
   {
-    id: 'montecarlo', name: 'Monte Carlo Salon', short: 'Monte Carlo',
-    description: 'Crystal chandeliers, gilded mouldings and the Riviera night beyond the tall windows.',
+    id: 'montecarlo',
+    get name() { return t('venue.montecarlo.name'); },
+    get short() { return t('venue.montecarlo.short'); },
+    get description() { return t('venue.montecarlo.desc'); },
     felt: '#1e408f', feltDark: '#0b1d4a', rail: '#8c6a2c', railDark: '#3f2c0f', accent: '#f2d27e',
     font: CAPS, music: 'montecarlo',
   },
   {
-    id: 'speakeasy', name: '1920s Speakeasy', short: 'Speakeasy',
-    description: 'Behind the bookcase: art-deco gold, smoky haze, and a hot jazz band that never stops.',
+    id: 'speakeasy',
+    get name() { return t('venue.speakeasy.name'); },
+    get short() { return t('venue.speakeasy.short'); },
+    get description() { return t('venue.speakeasy.desc'); },
     felt: '#0f4b50', feltDark: '#05222a', rail: '#141414', railDark: '#050505', accent: '#dcb45c',
     font: CAPS, music: 'speakeasy',
   },
   {
-    id: 'penthouse', name: 'High-Roller Penthouse', short: 'Penthouse',
-    description: 'Sixty floors up: glass walls, a glowing infinity pool and a city that never sleeps.',
+    id: 'penthouse',
+    get name() { return t('venue.penthouse.name'); },
+    get short() { return t('venue.penthouse.short'); },
+    get description() { return t('venue.penthouse.desc'); },
     felt: '#3a2c57', feltDark: '#18122a', rail: '#a3acb7', railDark: '#3b4049', accent: '#8fe3ff',
     font: SANS, music: 'penthouse',
   },

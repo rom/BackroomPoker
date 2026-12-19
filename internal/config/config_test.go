@@ -71,6 +71,7 @@ func TestValidation(t *testing.T) {
 		{"-default-opponents", "6"},
 		{"-small-blind", "30", "-big-blind", "20"},
 		{"-trusted-proxies", "not-a-cidr"},
+		{"-language", "de"},
 	}
 	for _, args := range bad {
 		if _, _, err := Load(args, noEnv, io.Discard); err == nil {

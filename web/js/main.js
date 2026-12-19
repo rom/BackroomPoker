@@ -10,6 +10,7 @@ import { AudioEngine } from './audio.js';
 import { FRONTS, BACKS, cardURL, backURL } from './cards.js';
 import { avatarURL } from './avatars.js';
 import { Table, levelOf, levelXP, titleOf } from './table.js';
+import { t, setLang, setOperatorDefault, onLangChange, LANGS, itemText, difficultyName, resultTitle, handName, num, locale } from './i18n.js';
 
 const app = document.getElementById('app');
 const GAME_KEY = 'backroompoker.game';
@@ -23,8 +24,12 @@ let screen = null; // { name, el, destroy?, handle? }
 // ------------------------------------------------------------------ boot
 
 async function boot() {
+  setLang(settings.get().lang);
+  const bootSub = $('#boot .boot-sub');
+  if (bootSub) bootSub.textContent = t('app.loading');
   applyLook();
   settings.onChange((s, patch) => {
+    if ('lang' in patch) setLang(s.lang, true);
     applyLook();
     if (audio && ('music' in patch || 'muted' in patch)) audio.setMusicVolume(s.muted ? 0 : s.music);
     if (audio && ('sfx' in patch || 'muted' in patch)) audio.setSfxVolume(s.muted ? 0 : s.sfx);
@@ -41,6 +46,7 @@ async function boot() {
   }
   try {
     info = await api.info();
+    setOperatorDefault(info.language);
   } catch (e) {
     app.replaceChildren(h('div', { class: 'boot' }, h('div', { class: 'boot-logo' }, 'Backroom', h('span', {}, 'Poker')), h('div', { class: 'boot-sub' }, e.message)));
     return;
@@ -50,13 +56,15 @@ async function boot() {
   if (s.name) refreshProfile(s.name);
   setScene((s.lastGame && s.lastGame.venue) || info.defaults.venue);
   input.setHandler((a, e) => (screen && screen.handle ? screen.handle(a, e) : false));
+  // a new language re-renders the screen in place (a game in progress is kept)
+  onLangChange(() => { if (screen && screen.relang) screen.relang(); });
   // global keys
   window.addEventListener('keydown', (e) => {
     const acts = settings.keyMap().get(e.code) || [];
     if (acts.includes('fullscreen') && !e.target.closest('input')) { toggleFullscreen(); }
     if (acts.includes('music') && !e.target.closest('input') && audio) {
       settings.set({ muted: !settings.get().muted });
-      toast(settings.get().muted ? 'Sound off' : 'Sound on');
+      toast(t(settings.get().muted ? 'toast.soundOff' : 'toast.soundOn'));
     }
   });
   // resume a game after a reload
@@ -162,7 +170,7 @@ function profileChip() {
     h('img', { src: avatarURL({ seed: 'player' }), alt: '' }),
     h('div', {},
       h('b', {}, player.name),
-      h('small', {}, `${titleOf(lvl)} · Level ${lvl} · ${chips(player.xp)} XP`),
+      h('small', {}, t('profile.line', { title: titleOf(lvl), level: lvl, xp: chips(player.xp) })),
       h('div', { class: 'xp-bar' }, fill)));
 }
 
@@ -171,13 +179,13 @@ function showTitle() {
   const s = settings.get();
   const last = s.lastGame;
   const buttons = [
-    h('button', { class: 'btn btn-primary btn-xl', autofocus: true, onClick: () => { click(); showSetup(); } }, 'New game'),
-    last ? h('button', { class: 'btn btn-xl', onClick: () => { click(); startGame(last); } }, 'Quick rematch',
+    h('button', { class: 'btn btn-primary btn-xl', autofocus: true, onClick: () => { click(); showSetup(); } }, t('title.newGame')),
+    last ? h('button', { class: 'btn btn-xl', onClick: () => { click(); startGame(last); } }, t('title.rematch'),
       h('small', {}, `${variantName(last.variant)} · ${getVenue(last.venue).short || getVenue(last.venue).name} · ${diffName(last.difficulty)}`)) : null,
-    h('button', { class: 'btn', onClick: () => { click(); showScores(); } }, 'Top 10'),
-    h('button', { class: 'btn', onClick: () => { click(); showSettings(); } }, 'Settings'),
-    h('button', { class: 'btn', onClick: () => { click(); showHelp(); } }, 'How to play'),
-    canExit(info.exitUrl) ? h('button', { class: 'btn btn-ghost', onClick: () => exitGame(info.exitUrl) }, framed ? 'Back to the arcade' : 'Exit') : null,
+    h('button', { class: 'btn', onClick: () => { click(); showScores(); } }, t('title.top10')),
+    h('button', { class: 'btn', onClick: () => { click(); showSettings(); } }, t('title.settings')),
+    h('button', { class: 'btn', onClick: () => { click(); showHelp(); } }, t('title.howTo')),
+    canExit(info.exitUrl) ? h('button', { class: 'btn btn-ghost', onClick: () => exitGame(info.exitUrl) }, exitLabel()) : null,
   ];
   const fan = h('div', { class: 'title-fan', 'aria-hidden': 'true' },
     ['As', 'Kh', 'Qd', 'Jc', 'Ts'].map((c, i) => {
@@ -190,21 +198,28 @@ function showTitle() {
     h('div', { class: 'title-hero' },
       fan,
       h('h1', { class: 'logo' }, h('span', { class: 'logo-a' }, 'Backroom'), h('span', { class: 'logo-b' }, 'Poker')),
-      h('p', { class: 'tagline' }, 'Deal yourself in. Somewhere smoky, somewhere glittering.')),
+      h('p', { class: 'tagline' }, t('title.tagline'))),
     h('nav', { class: 'title-menu' }, buttons),
-    h('footer', { class: 'title-foot' }, `v${info.version} · Esc back · arrows move · Enter select`));
-  show('title', el, { handle: menuHandler(null) });
+    h('footer', { class: 'title-foot' }, t('title.foot', { version: info.version })));
+  show('title', el, { handle: menuHandler(null), relang: showTitle });
 }
 
-function variantName(id) { const v = info.variants.find((x) => x.id === id); return v ? v.short : id; }
-function diffName(id) { const d = info.difficulties.find((x) => x.id === id); return d ? d.name : id; }
+function exitLabel() { return framed ? t('common.backToArcade') : t('common.exit'); }
+
+/** Server items (variants, structures, modes) in the player's language, falling back to the server's text. */
+function variantName(id, field = 'short') {
+  const v = info.variants.find((x) => x.id === id);
+  return itemText('variant', id, field, v ? v[field] : id);
+}
+function variantDesc(v) { return itemText('variant', v.id, 'desc', v.description); }
+function diffName(id) { return difficultyName(info.difficulties.find((x) => x.id === id) || id); }
 
 // ------------------------------------------------------------------ setup
 
-function showSetup() {
+function showSetup(prev = null) {
   const s = settings.get();
   const d = info.defaults;
-  const cfg = {
+  const cfg = prev || {
     name: s.name || '',
     venue: (s.lastGame && s.lastGame.venue) || d.venue,
     variant: (s.lastGame && s.lastGame.variant) || d.variant,
@@ -221,11 +236,11 @@ function showSetup() {
   setScene(cfg.venue);
   music(cfg.venue);
 
-  const nameInput = h('input', { class: 'input', id: 'name', maxlength: '16', value: cfg.name, placeholder: 'Your name', autocomplete: 'nickname', spellcheck: 'false',
+  const nameInput = h('input', { class: 'input', id: 'name', maxlength: '16', value: cfg.name, placeholder: t('setup.namePlaceholder'), autocomplete: 'nickname', spellcheck: 'false',
     onInput: (e) => { cfg.name = e.target.value; } });
 
   const venueDesc = h('p', { class: 'venue-desc' });
-  const venueGrid = h('div', { class: 'venue-grid', role: 'radiogroup', 'aria-label': 'Venue' });
+  const venueGrid = h('div', { class: 'venue-grid', role: 'radiogroup', 'aria-label': t('setup.venue') });
   const renderVenues = () => {
     venueGrid.replaceChildren(...VENUES.map((v) => {
       const b = h('button', { class: `venue-tile ${v.id === cfg.venue ? 'on' : ''}`, role: 'radio', 'aria-checked': v.id === cfg.venue ? 'true' : 'false',
@@ -240,51 +255,51 @@ function showSetup() {
   };
   renderVenues();
 
-  const variantDesc = h('p', { class: 'hint' });
+  const variantHint = h('p', { class: 'hint' });
   const structSeg = h('div');
   const renderVariant = () => {
     const v = info.variants.find((x) => x.id === cfg.variant);
-    variantDesc.textContent = v.description;
+    variantHint.textContent = variantDesc(v);
     if (!cfg.structure) cfg.structure = v.defaultStructure;
-    structSeg.replaceChildren(segmented(info.structures.map((x) => ({ value: x.id, label: x.name, hint: x.description })), cfg.structure, (val) => { cfg.structure = val; click(); }));
+    structSeg.replaceChildren(segmented(info.structures.map((x) => ({ value: x.id, label: itemText('structure', x.id, 'name', x.name), hint: itemText('structure', x.id, 'desc', x.description) })), cfg.structure, (val) => { cfg.structure = val; click(); }));
   };
-  const variantSeg = segmented(info.variants.map((v) => ({ value: v.id, label: v.short, hint: v.description })), cfg.variant, (val) => {
+  const variantSeg = segmented(info.variants.map((v) => ({ value: v.id, label: variantName(v.id), hint: variantDesc(v) })), cfg.variant, (val) => {
     cfg.variant = val; cfg.structure = info.variants.find((x) => x.id === val).defaultStructure; click(); renderVariant();
   });
   renderVariant();
 
   const modeDesc = h('p', { class: 'hint' });
-  const renderMode = () => { modeDesc.textContent = info.modes.find((m) => m.id === cfg.mode).description; };
-  const modeSeg = segmented(info.modes.map((m) => ({ value: m.id, label: m.name })), cfg.mode, (val) => { cfg.mode = val; click(); renderMode(); renderAdvanced(); });
+  const renderMode = () => { const m = info.modes.find((x) => x.id === cfg.mode); modeDesc.textContent = itemText('mode', m.id, 'desc', m.description); };
+  const modeSeg = segmented(info.modes.map((m) => ({ value: m.id, label: itemText('mode', m.id, 'name', m.name) })), cfg.mode, (val) => { cfg.mode = val; click(); renderMode(); renderAdvanced(); });
   renderMode();
 
   const oppRow = h('div', { class: 'opp-row' });
   const renderOpp = () => {
-    oppRow.replaceChildren(...[1, 2, 3, 4, 5].map((n) => h('button', { class: `opp-btn ${n === cfg.opponents ? 'on' : ''}`, 'aria-label': `${n} opponents`,
+    oppRow.replaceChildren(...[1, 2, 3, 4, 5].map((n) => h('button', { class: `opp-btn ${n === cfg.opponents ? 'on' : ''}`, 'aria-label': t('setup.opponentsN', { n }),
       onClick: () => { cfg.opponents = n; click(); renderOpp(); } },
     h('span', { class: 'opp-faces' }, info.characters.slice(0, n).map((c, i) => { const im = h('img', { src: avatarURL({ seed: ['lou', 'rouge', 'tony', 'ice', 'jake'][i] }), alt: '' }); im.style.setProperty('--i', i); return im; })),
     h('b', {}, String(n)))));
   };
   renderOpp();
 
-  const diffSeg = segmented(info.difficulties.map((x) => ({ value: x.id, label: x.name, sub: `×${x.mult} XP` })), cfg.difficulty, (val) => { cfg.difficulty = val; click(); }, 'seg-diff');
+  const diffSeg = segmented(info.difficulties.map((x) => ({ value: x.id, label: difficultyName(x), sub: t('setup.xpMult', { mult: num(x.mult) }) })), cfg.difficulty, (val) => { cfg.difficulty = val; click(); }, 'seg-diff');
 
   const adv = h('div', { class: 'adv-grid' });
-  const num = (label, key, min, max, step = 1) => h('label', { class: 'field' }, h('span', {}, label),
+  const field = (label, key, min, max, step = 1) => h('label', { class: 'field' }, h('span', {}, label),
     h('input', { class: 'input', type: 'number', min, max, step, value: cfg[key], onInput: (e) => { cfg[key] = Number(e.target.value); } }));
   const renderAdvanced = () => {
     adv.replaceChildren(
-      num('Starting chips', 'startingStack', 100, 10000000, 50),
-      num('Small blind', 'smallBlind', 1, 100000),
-      num('Big blind', 'bigBlind', 2, 200000),
-      num('Ante', 'ante', 0, 100000),
-      cfg.mode === 'tournament' ? num('Hands per blind level', 'handsPerLevel', 1, 100) : null);
+      field(t('setup.startingStack'), 'startingStack', 100, 10000000, 50),
+      field(t('setup.smallBlind'), 'smallBlind', 1, 100000),
+      field(t('setup.bigBlind'), 'bigBlind', 2, 200000),
+      field(t('setup.ante'), 'ante', 0, 100000),
+      cfg.mode === 'tournament' ? field(t('setup.handsPerLevel'), 'handsPerLevel', 1, 100) : null);
   };
   renderAdvanced();
 
   const go = async () => {
     // no typing needed (gamepads, TVs): an empty name plays as "Player"
-    const name = (cfg.name || '').trim() || 'Player';
+    const name = (cfg.name || '').trim() || t('common.player');
     click();
     const game = { ...cfg, name };
     settings.set({ name, lastGame: game });
@@ -293,21 +308,21 @@ function showSetup() {
 
   const el = h('div', { class: 'panel-screen setup' },
     h('header', { class: 'screen-head' },
-      h('button', { class: 'btn btn-ghost back', onClick: () => showTitle() }, '‹ Back'),
-      h('h2', {}, 'New game')),
+      h('button', { class: 'btn btn-ghost back', onClick: () => showTitle() }, t('common.back')),
+      h('h2', {}, t('setup.title'))),
     h('div', { class: 'setup-grid' },
-      h('section', { class: 'card-panel span-2' }, h('h3', {}, 'Where are we playing?'), venueGrid, venueDesc),
-      h('section', { class: 'card-panel' }, h('h3', {}, 'Your name'), nameInput,
-        h('h3', {}, 'Opponents'), oppRow),
-      h('section', { class: 'card-panel' }, h('h3', {}, 'Game'), variantSeg, variantDesc, h('h3', {}, 'Betting'), structSeg),
-      h('section', { class: 'card-panel' }, h('h3', {}, 'Mode'), modeSeg, modeDesc),
-      h('section', { class: 'card-panel' }, h('h3', {}, 'Difficulty'), diffSeg,
-        h('p', { class: 'hint' }, 'Tougher opponents calculate better, read you and bluff smarter — and every hand you win is worth more XP.')),
-      h('details', { class: 'card-panel span-2 adv' }, h('summary', {}, 'Stakes and blinds'), adv)),
+      h('section', { class: 'card-panel span-2' }, h('h3', {}, t('setup.where')), venueGrid, venueDesc),
+      h('section', { class: 'card-panel' }, h('h3', {}, t('setup.name')), nameInput,
+        h('h3', {}, t('setup.opponents')), oppRow),
+      h('section', { class: 'card-panel' }, h('h3', {}, t('setup.game')), variantSeg, variantHint, h('h3', {}, t('setup.betting')), structSeg),
+      h('section', { class: 'card-panel' }, h('h3', {}, t('setup.mode')), modeSeg, modeDesc),
+      h('section', { class: 'card-panel' }, h('h3', {}, t('setup.difficulty')), diffSeg,
+        h('p', { class: 'hint' }, t('setup.diffHint'))),
+      h('details', { class: 'card-panel span-2 adv' }, h('summary', {}, t('setup.stakes')), adv)),
     h('footer', { class: 'screen-foot' },
-      h('button', { class: 'btn btn-primary btn-xl', onClick: go }, 'Deal me in')));
-  show('setup', el, { handle: menuHandler(showTitle) });
-  if (!cfg.name) setTimeout(() => nameInput.focus(), 60);
+      h('button', { class: 'btn btn-primary btn-xl', onClick: go }, t('setup.go'))));
+  show('setup', el, { handle: menuHandler(showTitle), relang: () => showSetup(cfg) });
+  if (!cfg.name && !prev) setTimeout(() => nameInput.focus(), 60);
 }
 
 // ------------------------------------------------------------------ game
@@ -350,7 +365,7 @@ function startTable(r, fresh = false) {
       table.renderXP(false);
       if (state.phase === 'gameOver' && !over) { over = true; gameOver(state); }
     } catch (e) {
-      if (e.status === 404) { toast('This game has expired.', 'error'); sessionStorage.removeItem(GAME_KEY); showTitle(); return; }
+      if (e.status === 404) { toast(t('toast.expired'), 'error'); sessionStorage.removeItem(GAME_KEY); showTitle(); return; }
       toast(e.message, 'error');
       try { const g = await api.game(state.id); table.sync(g.state); state = g.state; } catch { /* ignore */ }
     } finally {
@@ -360,11 +375,11 @@ function startTable(r, fresh = false) {
 
   const confirmAllIn = (amount) => new Promise((resolve) => {
     if (!settings.get().confirmAllIn) { resolve(true); return; }
-    modal({ title: 'All in?', body: h('p', {}, `Push all ${chips(amount)} of your chips into the middle?`), dismissable: true,
+    modal({ title: t('allin.title'), body: h('p', {}, t('allin.body', { amount: chips(amount) })), dismissable: true,
       onClose: () => resolve(false),
       actions: [
-        { label: 'Not yet', onClick: (close) => { resolve(false); close(); } },
-        { label: 'All in!', primary: true, onClick: (close) => { resolve(true); close(); } }] });
+        { label: t('allin.no'), onClick: (close) => { resolve(false); close(); } },
+        { label: t('allin.yes'), primary: true, onClick: (close) => { resolve(true); close(); } }] });
   });
 
   const table = new Table(el, {
@@ -384,18 +399,18 @@ function startTable(r, fresh = false) {
     if (menuOpen) { menuOpen.close(); return; }
     const cash = state.config.mode === 'cash';
     const body = h('div', { class: 'pause' },
-      h('p', { class: 'hint' }, `${v.name} · ${state.variant.name} · ${state.difficulty.name}`),
+      h('p', { class: 'hint' }, `${v.name} · ${itemText('variant', state.variant.id, 'name', state.variant.name)} · ${difficultyName(state.difficulty)}`),
       h('div', { class: 'pause-stats' },
-        stat('Hand', state.hand), stat('Chips', chips(state.seats[0].stack)), stat('Hands won', state.handsWon), stat('XP this game', chips(state.xp))));
+        stat(t('pause.hand'), state.hand), stat(t('pause.chips'), chips(state.seats[0].stack)), stat(t('pause.handsWon'), state.handsWon), stat(t('pause.xp'), chips(state.xp))));
     menuOpen = modal({
-      title: 'Paused', body, className: 'modal-pause',
+      title: t('pause.title'), body, className: 'modal-pause',
       onClose: () => { menuOpen = null; },
       actions: [
-        { label: 'Resume', primary: true },
-        { label: 'Settings', onClick: (close) => { close(); showSettings(true); } },
-        { label: 'Hand rankings', onClick: (close) => { close(); showHelp(true); } },
-        { label: cash ? 'Cash out' : 'Leave the tournament', className: 'btn-danger', onClick: (close) => { close(); leave(); } },
-        canExit(info.exitUrl) ? { label: framed ? 'Back to the arcade' : 'Exit', className: 'btn-ghost', onClick: async (close) => {
+        { label: t('pause.resume'), primary: true },
+        { label: t('pause.settings'), onClick: (close) => { close(); showSettings(true); } },
+        { label: t('pause.rankings'), onClick: (close) => { close(); showHelp(true); } },
+        { label: cash ? t('pause.cashOut') : t('pause.leave'), className: 'btn-danger', onClick: (close) => { close(); leave(); } },
+        canExit(info.exitUrl) ? { label: exitLabel(), className: 'btn-ghost', onClick: async (close) => {
           close();
           try { if (state.phase !== 'gameOver') { const r2 = await api.quit(state.id); if (r2.state.result && !r2.state.submitted) await api.submit(state.id, settings.get().name, r2.state.result.score); } } catch { /* ignore */ }
           sessionStorage.removeItem(GAME_KEY);
@@ -408,9 +423,9 @@ function startTable(r, fresh = false) {
   const leave = () => {
     const cash = state.config.mode === 'cash';
     modal({
-      title: cash ? 'Cash out?' : 'Leave the tournament?',
-      body: h('p', {}, cash ? `You leave the table with ${chips(state.seats[0].stack)} chips.` : 'You give up your seat. Your XP so far is kept, but there is no prize for leaving.'),
-      actions: [{ label: 'Stay' }, { label: cash ? 'Cash out' : 'Leave', primary: true, onClick: (close) => { close(); run(() => api.quit(state.id)); } }],
+      title: cash ? t('leave.cashTitle') : t('leave.tourTitle'),
+      body: h('p', {}, cash ? t('leave.cashBody', { amount: chips(state.seats[0].stack) }) : t('leave.tourBody')),
+      actions: [{ label: t('leave.stay') }, { label: cash ? t('leave.cashOut') : t('leave.leave'), primary: true, onClick: (close) => { close(); run(() => api.quit(state.id)); } }],
     });
   };
 
@@ -419,23 +434,24 @@ function startTable(r, fresh = false) {
     const r = st.result;
     const won = r.outcome === 'won' || (r.outcome === 'cashout' && r.profit > 0);
     if (audio) audio.sfx(won ? 'bigwin' : 'lose');
-    const rankLine = h('p', { class: 'rank-line' }, 'Submitting your score…');
+    const rankLine = h('p', { class: 'rank-line' }, t('over.submitting'));
+    const best = handName(r.bestHandCode, r.bestHand);
     const body = h('div', { class: 'gameover' },
       h('div', { class: `go-medal ${won ? 'gold' : ''}` }, r.outcome === 'won' ? '🏆' : r.outcome === 'cashout' ? '💰' : '♠'),
-      h('h3', {}, r.title),
-      h('div', { class: 'go-score' }, h('small', {}, 'Score'), h('b', {}, chips(r.score))),
+      h('h3', {}, resultTitle(r, st.config.mode)),
+      h('div', { class: 'go-score' }, h('small', {}, t('over.score')), h('b', {}, chips(r.score))),
       h('div', { class: 'pause-stats' },
-        stat('Hands played', r.hands), stat('Hands won', r.handsWon), stat('Biggest pot', chips(r.biggestPot)),
-        stat(r.outcome === 'cashout' ? 'Profit' : 'Final chips', chips(r.outcome === 'cashout' ? r.profit : r.finalStack)),
-        r.bestHand ? stat('Best hand', r.bestHand) : null, stat('XP earned', chips(r.xp))),
+        stat(t('over.handsPlayed'), r.hands), stat(t('over.handsWon'), r.handsWon), stat(t('over.biggestPot'), chips(r.biggestPot)),
+        stat(r.outcome === 'cashout' ? t('over.profit') : t('over.finalChips'), chips(r.outcome === 'cashout' ? r.profit : r.finalStack)),
+        best ? stat(t('over.bestHand'), best) : null, stat(t('over.xp'), chips(r.xp))),
       rankLine);
     modal({
-      title: r.outcome === 'won' ? 'Champion!' : 'Game over', body, dismissable: false, className: 'modal-gameover',
+      title: r.outcome === 'won' ? t('over.champion') : t('over.title'), body, dismissable: false, className: 'modal-gameover',
       actions: [
-        { label: 'Play again', primary: true, onClick: (close) => { close(); startGame(settings.get().lastGame || state.config); } },
-        { label: 'Top 10', onClick: (close) => { close(); showScores(st.config.difficulty); } },
-        { label: 'Main menu', onClick: (close) => { close(); showTitle(); } },
-        canExit(info.exitUrl) ? { label: framed ? 'Back to the arcade' : 'Exit', className: 'btn-ghost', onClick: () => exitGame(info.exitUrl) } : null,
+        { label: t('over.again'), primary: true, onClick: (close) => { close(); startGame(settings.get().lastGame || state.config); } },
+        { label: t('over.top10'), onClick: (close) => { close(); showScores(st.config.difficulty); } },
+        { label: t('over.menu'), onClick: (close) => { close(); showTitle(); } },
+        canExit(info.exitUrl) ? { label: exitLabel(), className: 'btn-ghost', onClick: () => exitGame(info.exitUrl) } : null,
       ].filter(Boolean),
     });
     if (!st.submitted) {
@@ -443,8 +459,8 @@ function startTable(r, fresh = false) {
         const sub = await api.submit(st.id, st.config.name, r.score);
         player = sub.player;
         rankLine.textContent = sub.rank > 0
-          ? `#${sub.rank} on the ${diffName(st.config.difficulty)} top list${sub.overallRank ? ` · #${sub.overallRank} overall` : ''}!`
-          : 'Not in the top list this time.';
+          ? t('over.rank', { rank: sub.rank, difficulty: diffName(st.config.difficulty) }) + (sub.overallRank ? t('over.rankOverall', { rank: sub.overallRank }) : '') + t('over.rankEnd')
+          : t('over.notRanked');
         if (sub.rank > 0 && sub.rank <= 10) { rankLine.classList.add('good'); if (audio) audio.sfx('levelup'); }
       } catch (e) { rankLine.textContent = e.message; }
     } else rankLine.textContent = '';
@@ -458,6 +474,7 @@ function startTable(r, fresh = false) {
       if (a === 'help') { showHelp(true); return true; }
       return table.handle(a);
     },
+    relang: () => table.relabel(),
   });
   table.player = { ...(player || { xp: 0 }) };
   table.mount(state, table.player);
@@ -476,54 +493,53 @@ function stat(label, value) {
 // ------------------------------------------------------------------ scores
 
 async function showScores(diff = 'all') {
-  const list = h('div', { class: 'scores-list' }, h('p', { class: 'hint' }, 'Loading…'));
+  const list = h('div', { class: 'scores-list' }, h('p', { class: 'hint' }, t('common.loading')));
   const load = async (d) => {
     diff = d;
     try {
       const r = await api.scores(d, info.topN);
-      if (!r.entries.length) { list.replaceChildren(h('p', { class: 'empty-note' }, 'No scores yet. Be the first legend of the backroom!')); return; }
+      if (!r.entries.length) { list.replaceChildren(h('p', { class: 'empty-note' }, t('scores.empty'))); return; }
       list.replaceChildren(h('ol', { class: 'scores' }, r.entries.map((e, i) => h('li', { class: `score-row ${i < 3 ? 'top' + (i + 1) : ''} ${settings.get().name && e.name.toLowerCase() === settings.get().name.toLowerCase() ? 'me' : ''}` },
         h('span', { class: 'sr-rank' }, i < 3 ? ['🥇', '🥈', '🥉'][i] : String(i + 1)),
-        h('span', { class: 'sr-name' }, e.name, h('small', {}, `${titleOf(e.level || 1)} · L${e.level || 1}`)),
-        h('span', { class: 'sr-detail' }, `${variantName(e.variant)} · ${diffName(e.difficulty)} · ${getVenue(e.venue).name}`, h('small', {}, `${e.result} · ${e.hands} hands · ${new Date(e.date).toLocaleDateString()}`)),
+        h('span', { class: 'sr-name' }, e.name, h('small', {}, t('scores.level', { title: titleOf(e.level || 1), level: e.level || 1 }))),
+        h('span', { class: 'sr-detail' }, `${variantName(e.variant)} · ${diffName(e.difficulty)} · ${getVenue(e.venue).name}`,
+          h('small', {}, `${resultTitle(e, e.mode, e.result)} · ${t('scores.hands', { n: e.hands })} · ${new Date(e.date).toLocaleDateString(locale())}`)),
         h('span', { class: 'sr-score' }, chips(e.score))))));
     } catch (e) { list.replaceChildren(h('p', { class: 'empty-note' }, e.message)); }
   };
-  const tabs = segmented([{ value: 'all', label: 'All' }, ...info.difficulties.map((d) => ({ value: d.id, label: d.name }))], diff, (d) => { click(); load(d); }, 'seg-tabs');
+  const tabs = segmented([{ value: 'all', label: t('scores.all') }, ...info.difficulties.map((d) => ({ value: d.id, label: difficultyName(d) }))], diff, (d) => { click(); load(d); }, 'seg-tabs');
   const el = h('div', { class: 'panel-screen scores-screen' },
     h('header', { class: 'screen-head' },
-      h('button', { class: 'btn btn-ghost back', onClick: () => showTitle() }, '‹ Back'),
-      h('h2', {}, 'Top 10')),
+      h('button', { class: 'btn btn-ghost back', onClick: () => showTitle() }, t('common.back')),
+      h('h2', {}, t('scores.title'))),
     h('div', { class: 'card-panel wide' }, tabs, list));
-  show('scores', el, { handle: menuHandler(showTitle) });
+  show('scores', el, { handle: menuHandler(showTitle), relang: () => showScores(diff) });
   load(diff);
 }
 
 // ------------------------------------------------------------------ settings
 
-function showSettings(fromGame = false) {
+function showSettings(fromGame = false, startTab = 'controls', reopen = null) {
   const back = () => {
-    if (fromGame && prevTable) { const t = prevTable; prevTable = null; t(); } else showTitle();
+    if (fromGame && prevTable) { const fn = prevTable; prevTable = null; fn(); } else showTitle();
   };
-  let prevTable = fromGame && screen && screen.reopen ? screen.reopen : null;
+  let prevTable = reopen || (fromGame && screen && screen.reopen ? screen.reopen : null);
   const tabsEl = h('div', { class: 'settings-body' });
-  const tabs = [
-    ['controls', 'Controls'], ['cards', 'Cards'], ['look', 'Look'], ['sound', 'Sound'], ['play', 'Gameplay'],
-  ];
-  let tab = 'controls';
+  const tabs = ['controls', 'cards', 'look', 'sound', 'play'];
+  let tab = startTab;
   const render = () => {
     const fn = { controls: settingsControls, cards: settingsCards, look: settingsLook, sound: settingsSound, play: settingsPlay }[tab];
     tabsEl.replaceChildren(fn(render));
   };
-  const seg = segmented(tabs.map(([v, l]) => ({ value: v, label: l })), tab, (v) => { tab = v; click(); render(); }, 'seg-tabs');
+  const seg = segmented(tabs.map((v) => ({ value: v, label: t(`settings.tab.${v}`) })), tab, (v) => { tab = v; click(); render(); }, 'seg-tabs');
   const el = h('div', { class: 'panel-screen settings-screen' },
     h('header', { class: 'screen-head' },
-      h('button', { class: 'btn btn-ghost back', onClick: back }, fromGame ? '‹ Back to the table' : '‹ Back'),
-      h('h2', {}, 'Settings')),
+      h('button', { class: 'btn btn-ghost back', onClick: back }, fromGame ? t('common.backToTable') : t('common.back')),
+      h('h2', {}, t('settings.title'))),
     h('div', { class: 'card-panel wide' }, seg, tabsEl));
   // keep the running game alive while settings are shown
   if (fromGame && screen) { screen.destroy = null; }
-  show('settings', el, { handle: menuHandler(back) });
+  show('settings', el, { handle: menuHandler(back), relang: () => showSettings(fromGame, tab, prevTable) });
   render();
 }
 
@@ -532,7 +548,7 @@ function settingsControls(rerender) {
   const groups = {};
   for (const a of settings.ACTIONS) (groups[a.group] = groups[a.group] || []).push(a);
   const rebind = async (a, slot, btnEl) => {
-    btnEl.textContent = 'Press a key…';
+    btnEl.textContent = t('keys.press');
     btnEl.classList.add('listening');
     const code = await input.captureKey();
     const keys = { ...settings.get().keys };
@@ -540,7 +556,7 @@ function settingsControls(rerender) {
     if (code) {
       // a key belongs to one action per group
       for (const other of settings.ACTIONS) {
-        if (other.id !== a.id && other.group === a.group || (other.group !== 'Draw poker' && a.group !== 'Draw poker' && other.id !== a.id)) {
+        if (other.id !== a.id && other.group === a.group || (other.group !== 'draw' && a.group !== 'draw' && other.id !== a.id)) {
           keys[other.id] = (keys[other.id] || []).filter((k) => k !== code);
         }
       }
@@ -551,15 +567,15 @@ function settingsControls(rerender) {
     rerender();
   };
   return h('div', { class: 'controls' },
-    Object.entries(groups).map(([g, acts]) => h('div', { class: 'ctrl-group' }, h('h4', {}, g),
-      acts.map((a) => h('div', { class: 'ctrl-row' }, h('span', {}, a.label),
+    Object.entries(groups).map(([g, acts]) => h('div', { class: 'ctrl-group' }, h('h4', {}, t(`keys.group.${g}`)),
+      acts.map((a) => h('div', { class: 'ctrl-row' }, h('span', {}, t(`keys.action.${a.id}`)),
         [0, 1].map((slot) => {
           const b = h('button', { class: 'key-btn', onClick: () => rebind(a, slot, b) }, settings.keyName((s.keys[a.id] || [])[slot]) || '—');
           return b;
         }))))),
     h('div', { class: 'ctrl-foot' },
-      h('p', { class: 'hint' }, 'Click a key slot and press the new key (Esc clears it). Gamepads work too: D-pad/stick move and size bets, A confirms, B is back, X folds, Y checks/calls, RT raises, LT goes all in, Start opens the menu.'),
-      h('button', { class: 'btn', onClick: () => { settings.resetKeys(); rerender(); toast('Controls reset'); } }, 'Reset to defaults')));
+      h('p', { class: 'hint' }, t('keys.hint')),
+      h('button', { class: 'btn', onClick: () => { settings.resetKeys(); rerender(); toast(t('keys.resetDone')); } }, t('keys.reset'))));
 }
 
 function settingsCards(rerender) {
@@ -572,17 +588,17 @@ function settingsCards(rerender) {
     h('img', { src: backURL(b.id, { accent, customDataURL: s.customBack }), alt: '' }), h('span', {}, b.name))));
   const file = h('input', { type: 'file', accept: 'image/*', class: 'visually-hidden', onChange: (e) => loadCustomBack(e.target.files[0], rerender) });
   return h('div', { class: 'cards-settings' },
-    h('h4', {}, 'Card faces'), fronts,
-    h('h4', {}, 'Card backs'), backs,
+    h('h4', {}, t('cards.faces')), fronts,
+    h('h4', {}, t('cards.backs')), backs,
     h('div', { class: 'row' },
-      h('button', { class: 'btn', onClick: () => file.click() }, 'Upload your own back…'), file,
-      s.customBack ? h('button', { class: 'btn btn-ghost', onClick: () => { settings.set({ customBack: '', back: s.back === 'custom' ? 'crimson' : s.back }); rerender(); } }, 'Remove custom back') : null),
-    h('p', { class: 'hint' }, 'Your picture is scaled to card size and kept only in this browser.'));
+      h('button', { class: 'btn', onClick: () => file.click() }, t('cards.upload')), file,
+      s.customBack ? h('button', { class: 'btn btn-ghost', onClick: () => { settings.set({ customBack: '', back: s.back === 'custom' ? 'crimson' : s.back }); rerender(); } }, t('cards.remove')) : null),
+    h('p', { class: 'hint' }, t('cards.hint')));
 }
 
 function loadCustomBack(fileObj, rerender) {
   if (!fileObj) return;
-  if (fileObj.size > 8 * 1024 * 1024) { toast('That picture is too large (max 8 MB)', 'error'); return; }
+  if (fileObj.size > 8 * 1024 * 1024) { toast(t('cards.tooLarge'), 'error'); return; }
   const img = new Image();
   const url = URL.createObjectURL(fileObj);
   img.onload = () => {
@@ -599,101 +615,98 @@ function loadCustomBack(fileObj, rerender) {
     URL.revokeObjectURL(url);
     try {
       settings.set({ customBack: c.toDataURL('image/jpeg', 0.85), back: 'custom' });
-      toast('Custom card back saved', 'good');
-    } catch { toast('Could not store the picture', 'error'); }
+      toast(t('cards.saved'), 'good');
+    } catch { toast(t('cards.storeFailed'), 'error'); }
     rerender();
   };
-  img.onerror = () => { URL.revokeObjectURL(url); toast('That file is not a picture', 'error'); };
+  img.onerror = () => { URL.revokeObjectURL(url); toast(t('cards.notPicture'), 'error'); };
   img.src = url;
 }
 
 function settingsLook(rerender) {
   const s = settings.get();
-  const themes = h('div', { class: 'theme-grid' }, settings.THEMES.map((t) => h('button', { class: `theme-tile ${s.theme === t.id ? 'on' : ''}`, 'data-preview': t.id, onClick: () => { settings.set({ theme: t.id }); click(); rerender(); } },
-    h('span', { class: 'theme-sw' }, h('i', {}), h('i', {}), h('i', {})), h('b', {}, t.name), h('small', {}, t.desc))));
+  const themes = h('div', { class: 'theme-grid' }, settings.THEMES.map((th) => h('button', { class: `theme-tile ${s.theme === th.id ? 'on' : ''}`, 'data-preview': th.id, onClick: () => { settings.set({ theme: th.id }); click(); rerender(); } },
+    h('span', { class: 'theme-sw' }, h('i', {}), h('i', {}), h('i', {})), h('b', {}, t(`theme.${th.id}.name`)), h('small', {}, t(`theme.${th.id}.desc`)))));
   const felts = h('div', { class: 'felt-row' }, settings.FELTS.map((f) => {
-    const b = h('button', { class: `felt-sw ${s.felt === f.id ? 'on' : ''}`, title: f.name, 'aria-label': f.name, onClick: () => { settings.set({ felt: f.id }); click(); rerender(); } }, f.id === 'venue' ? 'Auto' : f.id === 'custom' ? '…' : '');
+    const name = t(`felt.${f.id}`);
+    const b = h('button', { class: `felt-sw ${s.felt === f.id ? 'on' : ''}`, title: name, 'aria-label': name, onClick: () => { settings.set({ felt: f.id }); click(); rerender(); } }, f.id === 'venue' ? t('look.feltAuto') : f.id === 'custom' ? '…' : '');
     if (f.felt) b.style.background = `radial-gradient(circle at 40% 35%, ${f.felt}, ${f.dark})`;
     if (f.id === 'custom') b.style.background = s.feltCustom;
     return b;
   }), s.felt === 'custom' ? h('input', { type: 'color', value: s.feltCustom, onInput: (e) => settings.set({ feltCustom: e.target.value }) }) : null);
+  const langs = segmented([{ value: 'auto', label: t('look.langAuto') }, ...LANGS.map((l) => ({ value: l.id, label: l.name }))],
+    s.lang || 'auto', (v) => { click(); settings.set({ lang: v }); }, 'seg-lang');
   return h('div', { class: 'look-settings' },
-    h('h4', {}, 'Theme'), themes,
-    h('h4', {}, 'Table felt'), felts,
-    h('h4', {}, 'Animation'),
-    segmented(settings.SPEEDS.map((x) => ({ value: x.id, label: x.label })), s.speed, (v) => settings.set({ speed: v })),
+    h('h4', {}, t('look.language')), langs,
+    h('h4', {}, t('look.theme')), themes,
+    h('h4', {}, t('look.felt')), felts,
+    h('h4', {}, t('look.animation')),
+    segmented(settings.SPEEDS.map((x) => ({ value: x.id, label: t(`speed.${x.id}`) })), s.speed, (v) => settings.set({ speed: v })),
     h('div', { class: 'toggles' },
-      toggle('Reduce motion', s.reduceMotion, (v) => settings.set({ reduceMotion: v }), 'Still backgrounds, quicker transitions'),
-      toggle('Large text', s.largeText, (v) => settings.set({ largeText: v })),
-      toggle('High quality backgrounds', s.bgQuality === 'high', (v) => settings.set({ bgQuality: v ? 'high' : 'low' }), 'Turn off on slow devices')));
+      toggle(t('look.reduceMotion'), s.reduceMotion, (v) => settings.set({ reduceMotion: v }), t('look.reduceMotionHint')),
+      toggle(t('look.largeText'), s.largeText, (v) => settings.set({ largeText: v })),
+      toggle(t('look.hq'), s.bgQuality === 'high', (v) => settings.set({ bgQuality: v ? 'high' : 'low' }), t('look.hqHint'))));
 }
 
 function settingsSound() {
   const s = settings.get();
   const tracks = audio ? audio.musicTracks : [];
   return h('div', { class: 'sound-settings' },
-    toggle('Sound on', !s.muted, (v) => settings.set({ muted: !v }), 'Key M toggles sound'),
-    slider({ label: 'Music', value: s.music, onInput: (v) => settings.set({ music: v }) }),
-    slider({ label: 'Effects', value: s.sfx, onInput: (v) => { settings.set({ sfx: v }); if (audio) audio.sfx('chips', { amount: 0.4 }); } }),
-    h('h4', {}, 'Music'),
+    toggle(t('sound.on'), !s.muted, (v) => settings.set({ muted: !v }), t('sound.onHint')),
+    slider({ label: t('sound.music'), value: s.music, onInput: (v) => settings.set({ music: v }) }),
+    slider({ label: t('sound.effects'), value: s.sfx, onInput: (v) => { settings.set({ sfx: v }); if (audio) audio.sfx('chips', { amount: 0.4 }); } }),
+    h('h4', {}, t('sound.music')),
     h('select', { class: 'input', onChange: (e) => { settings.set({ musicTrack: e.target.value }); music(e.target.value === 'venue' ? (currentVenue || 'menu') : e.target.value); } },
-      h('option', { value: 'venue' }, 'Each venue plays its own music'),
-      tracks.map((t) => h('option', { value: t.id }, `Always: ${t.name}`)),
-      h('option', { value: 'off' }, 'No music')),
-    h('p', { class: 'hint' }, 'All music and sound effects are synthesized live in your browser.'));
+      h('option', { value: 'venue' }, t('sound.venue')),
+      tracks.map((tr) => h('option', { value: tr.id }, t('sound.always', { track: tr.name }))),
+      h('option', { value: 'off' }, t('sound.off'))),
+    h('p', { class: 'hint' }, t('sound.hint')));
 }
 
 function settingsPlay() {
   const s = settings.get();
   return h('div', { class: 'play-settings' },
-    h('h4', {}, 'Next hand'),
-    segmented([{ value: 0, label: 'When I press Deal' }, { value: 2, label: 'Auto after 2 s' }, { value: 4, label: 'Auto after 4 s' }], s.autoDeal, (v) => settings.set({ autoDeal: v })),
+    h('h4', {}, t('play.next')),
+    segmented([{ value: 0, label: t('play.press') }, { value: 2, label: t('play.auto2') }, { value: 4, label: t('play.auto4') }], s.autoDeal, (v) => settings.set({ autoDeal: v })),
     h('div', { class: 'toggles' },
-      toggle('Show my hand strength', s.handHint, (v) => settings.set({ handHint: v })),
-      toggle('Confirm before going all in', s.confirmAllIn, (v) => settings.set({ confirmAllIn: v })),
-      toggle('Opponents take time to think', s.thinking, (v) => settings.set({ thinking: v })),
-      toggle('Table talk', s.quips, (v) => settings.set({ quips: v }), 'Opponents comment on the action')),
-    h('h4', {}, 'Player'),
-    h('label', { class: 'field' }, h('span', {}, 'Name'), h('input', { class: 'input', maxlength: 16, value: s.name, onChange: (e) => { settings.set({ name: e.target.value.trim() }); refreshProfile(e.target.value.trim()); } })));
+      toggle(t('play.handHint'), s.handHint, (v) => settings.set({ handHint: v })),
+      toggle(t('play.confirmAllIn'), s.confirmAllIn, (v) => settings.set({ confirmAllIn: v })),
+      toggle(t('play.thinking'), s.thinking, (v) => settings.set({ thinking: v })),
+      toggle(t('play.quips'), s.quips, (v) => settings.set({ quips: v }), t('play.quipsHint'))),
+    h('h4', {}, t('play.player')),
+    h('label', { class: 'field' }, h('span', {}, t('play.name')), h('input', { class: 'input', maxlength: 16, value: s.name, onChange: (e) => { settings.set({ name: e.target.value.trim() }); refreshProfile(e.target.value.trim()); } })));
 }
 
 // ------------------------------------------------------------------ help
 
 function showHelp(overlay = false) {
   const hands = [
-    ['Royal Flush', 'As Ks Qs Js Ts', 'A, K, Q, J, 10 of one suit.'],
-    ['Straight Flush', '9h 8h 7h 6h 5h', 'Five in a row, one suit.'],
-    ['Four of a Kind', 'Qc Qd Qh Qs 7d', 'Four cards of one rank.'],
-    ['Full House', 'Kd Kh Ks 4c 4d', 'Three of a kind plus a pair.'],
-    ['Flush', 'Ad Jd 8d 6d 2d', 'Five of one suit. (Beats a full house in Short Deck.)'],
-    ['Straight', 'Tc 9d 8h 7s 6c', 'Five in a row. A-2-3-4-5 is the lowest (A-6-7-8-9 in Short Deck).'],
-    ['Three of a Kind', '7c 7d 7s Kh 2d', 'Three cards of one rank.'],
-    ['Two Pair', 'Jc Jh 4s 4d Ac', 'Two different pairs.'],
-    ['Pair', 'Th Tc 9s 5d 3c', 'Two cards of one rank.'],
-    ['High Card', 'Ah Jd 8c 5s 3h', 'Nothing else: the highest card plays.'],
-  ];
+    ['royal', 'As Ks Qs Js Ts'], ['8', '9h 8h 7h 6h 5h'], ['7', 'Qc Qd Qh Qs 7d'], ['6', 'Kd Kh Ks 4c 4d'],
+    ['5', 'Ad Jd 8d 6d 2d'], ['4', 'Tc 9d 8h 7s 6c'], ['3', '7c 7d 7s Kh 2d'], ['2', 'Jc Jh 4s 4d Ac'],
+    ['1', 'Th Tc 9s 5d 3c'], ['0', 'Ah Jd 8c 5s 3h'],
+  ].map(([k, cs]) => [t(`handCat.${k}`), cs, t(`handHelp.${k}`)]);
   const front = settings.get().front;
   const rank = h('ol', { class: 'ranks' }, hands.map(([n, cs, d]) => h('li', {},
     h('div', { class: 'rank-cards' }, cs.split(' ').map((c) => h('img', { src: cardURL(c, front), alt: c }))),
     h('div', {}, h('b', {}, n), h('small', {}, d)))));
-  const variants = h('div', { class: 'variant-help' }, info.variants.map((v) => h('div', {}, h('b', {}, v.name), h('p', {}, v.description))));
+  const variants = h('div', { class: 'variant-help' }, info.variants.map((v) => h('div', {}, h('b', {}, variantName(v.id, 'name')), h('p', {}, variantDesc(v)))));
   const keys = settings.get().keys;
   const k = (a) => settings.keyName((keys[a] || [])[0]);
   const howto = h('div', { class: 'howto' },
-    h('p', {}, `Fold `, h('kbd', {}, k('fold')), ` · Check/Call `, h('kbd', {}, k('call')), ` · Bet/Raise `, h('kbd', {}, k('raise')), ` · All in `, h('kbd', {}, k('allin')),
-      ` · Bet size `, h('kbd', {}, k('betUp')), h('kbd', {}, k('betDown')), ` · Pot `, h('kbd', {}, k('betPot')), ` · Menu `, h('kbd', {}, k('menu'))),
-    h('p', {}, 'Win hands and survive blind levels to earn XP — harder opponents give more. Your final score goes on the Top 10 list.'));
-  const body = h('div', { class: 'help' }, h('h4', {}, 'Hand rankings (best first)'), rank, h('h4', {}, 'Games'), variants, h('h4', {}, 'Playing'), howto);
+    h('p', {}, `${t('help.fold')} `, h('kbd', {}, k('fold')), ` · ${t('help.call')} `, h('kbd', {}, k('call')), ` · ${t('help.raise')} `, h('kbd', {}, k('raise')), ` · ${t('help.allin')} `, h('kbd', {}, k('allin')),
+      ` · ${t('help.size')} `, h('kbd', {}, k('betUp')), h('kbd', {}, k('betDown')), ` · ${t('help.pot')} `, h('kbd', {}, k('betPot')), ` · ${t('help.menu')} `, h('kbd', {}, k('menu'))),
+    h('p', {}, t('help.xp')));
+  const body = h('div', { class: 'help' }, h('h4', {}, t('help.rankings')), rank, h('h4', {}, t('help.games')), variants, h('h4', {}, t('help.playing')), howto);
   if (overlay) {
-    modal({ title: 'How to play', body, className: 'modal-help', actions: [{ label: 'Got it', primary: true }] });
+    modal({ title: t('help.title'), body, className: 'modal-help', actions: [{ label: t('help.gotIt'), primary: true }] });
     return;
   }
   const el = h('div', { class: 'panel-screen help-screen' },
     h('header', { class: 'screen-head' },
-      h('button', { class: 'btn btn-ghost back', onClick: () => showTitle() }, '‹ Back'),
-      h('h2', {}, 'How to play')),
+      h('button', { class: 'btn btn-ghost back', onClick: () => showTitle() }, t('common.back')),
+      h('h2', {}, t('help.title'))),
     h('div', { class: 'card-panel wide' }, body));
-  show('help', el, { handle: menuHandler(showTitle) });
+  show('help', el, { handle: menuHandler(showTitle), relang: () => showHelp() });
 }
 
 boot();

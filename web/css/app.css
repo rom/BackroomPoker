@@ -168,7 +168,8 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 .25rem
 
 /* --- panel screens -------------------------------------------------------------------------- */
 .panel-screen { overflow: auto; padding: 1rem clamp(.8rem, 3vw, 3rem) 1.5rem; }
-.screen-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; position: sticky; top: -1rem; z-index: 2; padding: .5rem 0; }
+.screen-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; position: sticky; top: -1rem; z-index: 2; padding: .5rem 0;
+  background: linear-gradient(#0d0907f0 75%, #0d090700); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .screen-head h2 { margin: 0; font-family: var(--font-display); font-size: 2.1rem; text-shadow: 0 2px 10px #000; }
 .screen-foot { display: flex; justify-content: center; padding: 1.2rem 0 .5rem; }
 .card-panel { background: var(--panel); border: 1px solid var(--line); border-radius: calc(var(--radius) * 1.6); padding: 1.1rem 1.3rem;

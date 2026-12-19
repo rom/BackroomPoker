@@ -90,6 +90,7 @@ lines, and unknown keys are rejected so typos do not go unnoticed.
 | `frameAncestors` | `-frame-ancestors` | `'self'` | origins allowed to frame the game |
 | `exitUrl` | `-exit-url` | | target of an *Exit* button when not inside the arcade (empty = no button) |
 | `title` | `-title` | `BackroomPoker` | browser tab title |
+| `language` | `-language` | `auto` | language of the game: `auto` (the browser's language), `en` or `sv`; each player can still change it in Settings |
 | `logLevel` | `-log-level` | `info` | `debug`, `info`, `warn`, `error` |
 | `logFormat` | `-log-format` | `text` | `text` or `json` |
 
@@ -341,6 +342,21 @@ The other Settings tabs:
 
 Settings are stored in your browser.
 
+### Language
+
+The game speaks **English** and **Swedish** (svenska).
+
+1. A `?lang=sv` or `?lang=en` in the address wins over everything else.
+2. Otherwise the choice in **Settings → Look → Language** applies.
+3. The default for that setting, *Automatic*, uses the server's
+   `-language` option.
+4. If the server's option is also `auto`, the browser's language decides:
+   Swedish for `sv`, else English.
+
+Switching takes effect at once, also in the middle of a game. Top 10
+entries are shown in the reader's language, whatever language they were
+played in.
+
 ## 9. HTTP API
 
 JSON over HTTP; POST bodies must be `application/json` and come from the same
@@ -349,8 +365,8 @@ origin. All responses carry strict security headers.
 | Method and path | Purpose |
 |-----------------|---------|
 | `GET /healthz` | liveness (`ok`) |
-| `GET /api/info` | version, venues, variants, structures, modes, difficulties, defaults |
-| `GET /api/scores?difficulty=all\|<id>` | `{entries:[{name, score, date, difficulty, variant, venue, result, hands, level}]}` |
+| `GET /api/info` | version, default language, venues, variants, structures, modes, difficulties, defaults |
+| `GET /api/scores?difficulty=all\|<id>` | `{entries:[{name, score, date, difficulty, variant, venue, result, outcome, place, profit, hands, level}]}` |
 | `POST /api/scores` | `{game, name}`: submit a finished game once; returns its rank |
 | `GET /api/profile?name=` | XP, level and title of a player |
 | `POST /api/games` | create a game: `{variant, structure, mode, difficulty, venue, opponents, name, startingStack, smallBlind, bigBlind, ante, handsPerLevel}` |

@@ -329,7 +329,7 @@ func fnv(b []byte) uint64 {
 func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) (any, error) {
 	c := s.cfg
 	return map[string]any{
-		"title": c.Title, "version": Version, "exitUrl": c.ExitURL, "topN": c.TopN,
+		"title": c.Title, "version": Version, "exitUrl": c.ExitURL, "topN": c.TopN, "language": c.Language,
 		"defaults": map[string]any{
 			"venue": c.DefaultVenue, "variant": c.DefaultVariant, "structure": c.DefaultStructure, "mode": c.DefaultMode,
 			"difficulty": c.DefaultDifficulty, "opponents": c.DefaultOpponents, "startingStack": c.StartingStack,
@@ -493,6 +493,7 @@ func (s *Server) handleSubmit(w http.ResponseWriter, r *http.Request) (any, erro
 	prof := s.store.Profile(g.Cfg.PlayerName)
 	e := store.Entry{Name: g.Cfg.PlayerName, Score: g.Result.Score, Date: time.Now().UTC(), Difficulty: g.Cfg.Difficulty,
 		Variant: g.Cfg.Variant, Structure: g.Cfg.Structure, Mode: g.Cfg.Mode, Venue: g.Cfg.Venue, Result: g.Result.Title,
+		Outcome: g.Result.Outcome, Place: g.Result.Place, Profit: g.Result.Profit,
 		Hands: g.Result.Hands, Level: store.Level(prof.XP)}
 	rank, err := s.store.Add(e)
 	if err != nil {
