@@ -1,0 +1,6 @@
+/usr/local/bin/backroompoker                      --  gen_context(system_u:object_r:backroompoker_exec_t,s0)
+/etc/backroompoker(/.*)?                              gen_context(system_u:object_r:backroompoker_etc_t,s0)
+/etc/backroompoker/tls(/.*)?                          gen_context(system_u:object_r:backroompoker_cert_t,s0)
+/var/lib/backroompoker(/.*)?                          gen_context(system_u:object_r:backroompoker_var_lib_t,s0)
+/usr/lib/systemd/system/backroompoker.*           --  gen_context(system_u:object_r:backroompoker_unit_file_t,s0)
+/etc/systemd/system/backroompoker.*               --  gen_context(system_u:object_r:backroompoker_unit_file_t,s0)
