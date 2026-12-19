@@ -1,0 +1,100 @@
+/* UI colour themes. The table felt comes from the venue (or the felt
+   setting); these themes style the chrome around it. */
+
+:root, html[data-theme="gold"] {
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --radius: .6rem;
+  --bg: #0d0907;
+  --text: #f4ead8;
+  --muted: #b9a88d;
+  --line: #e8c98a2a;
+  --panel: #140e0ad0;
+  --panel-solid: #1a120d;
+  --input: #ffffff0d;
+  --btn: linear-gradient(180deg, #2a1f17, #1a130e);
+  --btn-hover: linear-gradient(180deg, #34271c, #211811);
+  --btn-shadow: 0 .25rem .8rem #0008, inset 0 1px 0 #ffffff12;
+  --accent: #e3b85c;
+  --accent-soft: #e3b85c66;
+  --accent-glow: #e3b85c55;
+  --accent-grad: linear-gradient(180deg, #f6d68b, #d29e3d 55%, #a8741f);
+  --on-accent: #2a1704;
+  --logo-grad: linear-gradient(180deg, #fff1c4 10%, #f0c96b 45%, #b5791f 60%, #f6d68b 85%);
+  --danger: #ff6b5e;
+  --ok: #7ee08b;
+  --shade: radial-gradient(ellipse at center, transparent 40%, #0000008a 100%);
+}
+
+html[data-theme="velvet"] {
+  --bg: #12060a; --text: #fbe9e4; --muted: #c9a39c; --line: #ff9c8a2a;
+  --panel: #1d0910d6; --panel-solid: #22090f; --input: #ffffff0c;
+  --btn: linear-gradient(180deg, #3a1019, #22080e); --btn-hover: linear-gradient(180deg, #4a1521, #2b0b12);
+  --accent: #e9a86a; --accent-soft: #e9a86a66; --accent-glow: #e9a86a55;
+  --accent-grad: linear-gradient(180deg, #f6c48d, #c98042 60%, #94531d); --on-accent: #2a0f02;
+  --logo-grad: linear-gradient(180deg, #ffe0c2, #e9a86a 45%, #9c4b1d 62%, #f6c48d 88%);
+}
+
+html[data-theme="neon"] {
+  --font-display: "Cinzel", "Playfair Display", Georgia, serif;
+  --bg: #07051a; --text: #f1ecff; --muted: #a59cd3; --line: #9b7bff38;
+  --panel: #0e0a2acc; --panel-solid: #120d33; --input: #ffffff0d;
+  --btn: linear-gradient(180deg, #1f1650, #120c33); --btn-hover: linear-gradient(180deg, #2a1e6c, #170f42);
+  --btn-shadow: 0 .25rem 1rem #000a, 0 0 .6rem #ff3fd122, inset 0 1px 0 #ffffff14;
+  --accent: #ff4fd8; --accent-soft: #ff4fd866; --accent-glow: #ff4fd866;
+  --accent-grad: linear-gradient(135deg, #ff6be0, #8a5bff 60%, #3fd5ff); --on-accent: #fff;
+  --logo-grad: linear-gradient(90deg, #3fd5ff, #ff4fd8 50%, #ffe14f);
+  --ok: #4fffc1;
+}
+
+html[data-theme="royal"] {
+  --bg: #050a18; --text: #eef3ff; --muted: #9eabc9; --line: #a9c1ff30;
+  --panel: #0a1430d0; --panel-solid: #0c1736; --input: #ffffff0d;
+  --btn: linear-gradient(180deg, #16244d, #0c1534); --btn-hover: linear-gradient(180deg, #1d2f63, #101b42);
+  --accent: #cfd9ee; --accent-soft: #cfd9ee66; --accent-glow: #9fb6ff55;
+  --accent-grad: linear-gradient(180deg, #ffffff, #c4cfe6 55%, #8d9cbd); --on-accent: #0a1430;
+  --logo-grad: linear-gradient(180deg, #ffffff 15%, #c4cfe6 45%, #6c7ea6 62%, #e4ebfa 90%);
+  --font-display: "Cinzel", "Playfair Display", Georgia, serif;
+}
+
+html[data-theme="emerald"] {
+  --bg: #04110b; --text: #f3f0e1; --muted: #adb99c; --line: #d9e6b62a;
+  --panel: #07190fd2; --panel-solid: #0a1f13; --input: #ffffff0c;
+  --btn: linear-gradient(180deg, #123321, #0a2014); --btn-hover: linear-gradient(180deg, #17402a, #0d2819);
+  --accent: #efe3b8; --accent-soft: #efe3b866; --accent-glow: #efe3b84d;
+  --accent-grad: linear-gradient(180deg, #fff7da, #e3d293 60%, #b19f5c); --on-accent: #10260f;
+  --logo-grad: linear-gradient(180deg, #fffbe9, #efe3b8 50%, #8f8148 64%, #fff7da 90%);
+}
+
+html[data-theme="paper"] {
+  --bg: #ece4d4; --text: #2b2118; --muted: #6f604e; --line: #3b2a1830;
+  --panel: #f8f2e6e6; --panel-solid: #fbf6ec; --input: #3b2a180a;
+  --btn: linear-gradient(180deg, #fffaf0, #efe5d2); --btn-hover: linear-gradient(180deg, #fff, #f5ecdc);
+  --btn-shadow: 0 .2rem .6rem #3b2a1826, inset 0 1px 0 #fff;
+  --accent: #8a2b1f; --accent-soft: #8a2b1f55; --accent-glow: #8a2b1f33;
+  --accent-grad: linear-gradient(180deg, #b23b2b, #8a2b1f 60%, #5e1b12); --on-accent: #fff6ea;
+  --logo-grad: linear-gradient(180deg, #b23b2b, #6e1d13);
+  --shade: radial-gradient(ellipse at center, transparent 45%, #00000066 100%);
+}
+html[data-theme="paper"] .logo-a, html[data-theme="paper"] .screen-head h2, html[data-theme="paper"] .tagline { color: #fff7ea; }
+
+html[data-theme="contrast"] {
+  --bg: #000; --text: #fff; --muted: #e6e6e6; --line: #ffffffaa;
+  --panel: #000000ee; --panel-solid: #000; --input: #1a1a1a;
+  --btn: #000; --btn-hover: #222; --btn-shadow: none;
+  --accent: #ffe600; --accent-soft: #ffe600; --accent-glow: #ffe60099;
+  --accent-grad: linear-gradient(#ffe600, #ffe600); --on-accent: #000;
+  --logo-grad: linear-gradient(#ffe600, #ffe600);
+  --danger: #ff5c5c; --ok: #5cff7a;
+  --shade: radial-gradient(ellipse at center, #0000004d 0%, #000000b3 100%);
+}
+html[data-theme="contrast"] .card-panel, html[data-theme="contrast"] .modal { backdrop-filter: none; }
+
+/* theme swatches in the settings */
+.theme-tile[data-preview="gold"] .theme-sw i:nth-child(1) { background: #1a120d; } .theme-tile[data-preview="gold"] .theme-sw i:nth-child(2) { background: #e3b85c; } .theme-tile[data-preview="gold"] .theme-sw i:nth-child(3) { background: #f4ead8; }
+.theme-tile[data-preview="velvet"] .theme-sw i:nth-child(1) { background: #3a1019; } .theme-tile[data-preview="velvet"] .theme-sw i:nth-child(2) { background: #e9a86a; } .theme-tile[data-preview="velvet"] .theme-sw i:nth-child(3) { background: #fbe9e4; }
+.theme-tile[data-preview="neon"] .theme-sw i:nth-child(1) { background: #120d33; } .theme-tile[data-preview="neon"] .theme-sw i:nth-child(2) { background: #ff4fd8; } .theme-tile[data-preview="neon"] .theme-sw i:nth-child(3) { background: #3fd5ff; }
+.theme-tile[data-preview="royal"] .theme-sw i:nth-child(1) { background: #0c1736; } .theme-tile[data-preview="royal"] .theme-sw i:nth-child(2) { background: #cfd9ee; } .theme-tile[data-preview="royal"] .theme-sw i:nth-child(3) { background: #6c7ea6; }
+.theme-tile[data-preview="emerald"] .theme-sw i:nth-child(1) { background: #0a1f13; } .theme-tile[data-preview="emerald"] .theme-sw i:nth-child(2) { background: #efe3b8; } .theme-tile[data-preview="emerald"] .theme-sw i:nth-child(3) { background: #1f6b3e; }
+.theme-tile[data-preview="paper"] .theme-sw i:nth-child(1) { background: #fbf6ec; } .theme-tile[data-preview="paper"] .theme-sw i:nth-child(2) { background: #8a2b1f; } .theme-tile[data-preview="paper"] .theme-sw i:nth-child(3) { background: #2b2118; }
+.theme-tile[data-preview="contrast"] .theme-sw i:nth-child(1) { background: #000; outline: 1px solid #fff; } .theme-tile[data-preview="contrast"] .theme-sw i:nth-child(2) { background: #ffe600; } .theme-tile[data-preview="contrast"] .theme-sw i:nth-child(3) { background: #fff; }

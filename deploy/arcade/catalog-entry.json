@@ -1,0 +1,54 @@
+{
+  "id": "backroompoker",
+  "title": "Backroom Poker",
+  "tagline": "Deal yourself in, somewhere smoky",
+  "description": "Hold'em, Omaha, Short Deck, Five Card Draw and Seven Card Stud against up to five computer players with personalities. Play in a Vegas casino, the backroom behind a restaurant kitchen, a wine cellar, a saloon, a riverboat, Monte Carlo, a speakeasy or a penthouse. Six difficulties from Super Easy to Insane, XP and levels.",
+  "genre": "Cards",
+  "color": "#e8b85c",
+  "cover": "backroompoker.jpg",
+  "players": "1",
+  "tags": ["poker", "5 variants", "8 venues", "6 difficulties", "gamepad"],
+  "command": "backroompoker",
+  "args": [
+    "-listen", "{address}",
+    "-port", "{port}",
+    "-data-dir", "{data}",
+    "-trusted-proxies", "127.0.0.1/32,::1/128"
+  ],
+  "healthPath": "/healthz",
+  "nativeGamepad": true,
+  "highScores": {
+    "paths": ["/api/scores?difficulty=all"],
+    "list": "entries",
+    "name": "name",
+    "score": "score",
+    "date": "date",
+    "detail": "difficulty",
+    "submitPath": "/api/scores"
+  },
+  "controls": [
+    { "keys": "Mouse / touch", "action": "Buttons, bet slider, pick cards to draw" },
+    { "keys": "F / C / R / A", "action": "Fold, check or call, bet or raise, all in" },
+    { "keys": "Up / Down", "action": "Change the bet size" },
+    { "keys": "Space / Enter", "action": "Confirm, deal the next hand" },
+    { "keys": "1-5, D", "action": "Draw: pick cards, exchange" },
+    { "keys": "Esc / P", "action": "Pause menu" }
+  ],
+  "keys": {
+    "up": "ArrowUp",
+    "down": "ArrowDown",
+    "left": "ArrowLeft",
+    "right": "ArrowRight",
+    "a": "Space",
+    "b": "KeyF",
+    "x": "KeyR",
+    "y": "KeyC",
+    "start": "Enter",
+    "select": "Escape"
+  },
+  "source": {
+    "repo": "https://github.com/rom/BackroomPoker",
+    "build": "make build",
+    "install": ["bin/backroompoker:backroompoker"]
+  }
+}
