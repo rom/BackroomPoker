@@ -11,6 +11,7 @@
   "frameAncestors": "'self'",
   "exitUrl": "",
   "title": "BackroomPoker",
+  "language": "auto",
   "logLevel": "info",
   "logFormat": "text",
   "maxGames": 500,

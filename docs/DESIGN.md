@@ -313,6 +313,45 @@ Gamepads are read with the Gamepad API:
 The same focus navigation works for every screen (spatial navigation), so the
 game is fully playable without a mouse.
 
+### Languages (i18n)
+
+All text is translated in the browser. The server sends language-neutral
+data, and the client words it in the player's language.
+
+**What the server sends:**
+
+| Text | Field |
+|------|-------|
+| hands | `[category, rank1, rank2]` codes (`HandValue.Code`) |
+| streets | an index (`index`, `streetIndex`) |
+| table talk | the kind of remark (`quip`) and a random number (`n`) |
+| XP reasons | a `key` with parameters |
+| pot names | `potIndex` and `potCount` |
+| game results and Top 10 entries | `outcome`, `place` and `profit` |
+
+Every event still carries the English text as well, for API users and as a
+fallback.
+
+**Benefits of this split:**
+
+- A player can switch language in the middle of a hand.
+- One server serves players in different languages.
+- Stored Top 10 entries show in whatever language the reader uses.
+
+**The client side:**
+
+- The dictionaries are `web/js/i18n/en.js` and `web/js/i18n/sv.js`; the
+  lookup is `t(key, params)` in `web/js/i18n.js`.
+- A key missing in Swedish falls back to English.
+- Opening the game with `?i18ncheck` lists the missing keys in the browser
+  console.
+- Numbers follow the language (1,500 in English, 1 500 in Swedish).
+- Character names are names and stay as they are; their bios are
+  translated.
+
+**Adding a language:** add a dictionary file, add the language to `LANGS` in
+`i18n.js`, and allow its code in the server's `language` option.
+
 ### Settings
 
 Settings are kept in `localStorage`:

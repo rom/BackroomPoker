@@ -1,59 +1,62 @@
 // Player settings, stored in localStorage: key bindings, look, cards,
-// sound and gameplay options.
+// sound and gameplay options. Display names live in the i18n
+// dictionaries (keys.action.<id>, keys.group.<group>, theme.<id>.name ...).
+
+import { t } from './i18n.js';
 
 const KEY = 'backroompoker.settings.v1';
 
 /** Bindable actions and their default keys (KeyboardEvent.code). */
 export const ACTIONS = [
-  { id: 'fold', label: 'Fold', group: 'Table', keys: ['KeyF'] },
-  { id: 'call', label: 'Check / Call', group: 'Table', keys: ['KeyC'] },
-  { id: 'raise', label: 'Bet / Raise', group: 'Table', keys: ['KeyR'] },
-  { id: 'allin', label: 'All in', group: 'Table', keys: ['KeyA'] },
-  { id: 'betUp', label: 'Increase bet', group: 'Table', keys: ['ArrowUp', 'Equal'] },
-  { id: 'betDown', label: 'Decrease bet', group: 'Table', keys: ['ArrowDown', 'Minus'] },
-  { id: 'betPot', label: 'Bet the pot', group: 'Table', keys: ['KeyT'] },
-  { id: 'left', label: 'Previous button', group: 'Navigation', keys: ['ArrowLeft'] },
-  { id: 'right', label: 'Next button', group: 'Navigation', keys: ['ArrowRight'] },
-  { id: 'confirm', label: 'Confirm / deal next hand', group: 'Navigation', keys: ['Space', 'Enter'] },
-  { id: 'menu', label: 'Pause menu / back', group: 'Navigation', keys: ['Escape', 'KeyP'] },
-  { id: 'draw1', label: 'Draw: toggle card 1', group: 'Draw poker', keys: ['Digit1'] },
-  { id: 'draw2', label: 'Draw: toggle card 2', group: 'Draw poker', keys: ['Digit2'] },
-  { id: 'draw3', label: 'Draw: toggle card 3', group: 'Draw poker', keys: ['Digit3'] },
-  { id: 'draw4', label: 'Draw: toggle card 4', group: 'Draw poker', keys: ['Digit4'] },
-  { id: 'draw5', label: 'Draw: toggle card 5', group: 'Draw poker', keys: ['Digit5'] },
-  { id: 'drawGo', label: 'Draw: exchange cards', group: 'Draw poker', keys: ['KeyD'] },
-  { id: 'help', label: 'Hand rankings', group: 'Other', keys: ['KeyH'] },
-  { id: 'music', label: 'Music on/off', group: 'Other', keys: ['KeyM'] },
-  { id: 'fullscreen', label: 'Full screen', group: 'Other', keys: ['KeyG'] },
-  { id: 'speed', label: 'Hurry animations', group: 'Other', keys: ['ShiftLeft'] },
+  { id: 'fold', group: 'table', keys: ['KeyF'] },
+  { id: 'call', group: 'table', keys: ['KeyC'] },
+  { id: 'raise', group: 'table', keys: ['KeyR'] },
+  { id: 'allin', group: 'table', keys: ['KeyA'] },
+  { id: 'betUp', group: 'table', keys: ['ArrowUp', 'Equal'] },
+  { id: 'betDown', group: 'table', keys: ['ArrowDown', 'Minus'] },
+  { id: 'betPot', group: 'table', keys: ['KeyT'] },
+  { id: 'left', group: 'nav', keys: ['ArrowLeft'] },
+  { id: 'right', group: 'nav', keys: ['ArrowRight'] },
+  { id: 'confirm', group: 'nav', keys: ['Space', 'Enter'] },
+  { id: 'menu', group: 'nav', keys: ['Escape', 'KeyP'] },
+  { id: 'draw1', group: 'draw', keys: ['Digit1'] },
+  { id: 'draw2', group: 'draw', keys: ['Digit2'] },
+  { id: 'draw3', group: 'draw', keys: ['Digit3'] },
+  { id: 'draw4', group: 'draw', keys: ['Digit4'] },
+  { id: 'draw5', group: 'draw', keys: ['Digit5'] },
+  { id: 'drawGo', group: 'draw', keys: ['KeyD'] },
+  { id: 'help', group: 'other', keys: ['KeyH'] },
+  { id: 'music', group: 'other', keys: ['KeyM'] },
+  { id: 'fullscreen', group: 'other', keys: ['KeyG'] },
+  { id: 'speed', group: 'other', keys: ['ShiftLeft'] },
 ];
 
 export const THEMES = [
-  { id: 'gold', name: 'Gilded Noir', desc: 'Black lacquer and gold leaf' },
-  { id: 'velvet', name: 'Red Velvet', desc: 'Deep crimson and brass' },
-  { id: 'neon', name: 'Neon Nights', desc: 'Vegas after midnight' },
-  { id: 'royal', name: 'Royal Blue', desc: 'Navy and silver' },
-  { id: 'emerald', name: 'Emerald Club', desc: 'Green leather and cream' },
-  { id: 'paper', name: 'Ivory', desc: 'Light, calm and classic' },
-  { id: 'contrast', name: 'High Contrast', desc: 'Maximum legibility' },
+  { id: 'gold' },
+  { id: 'velvet' },
+  { id: 'neon' },
+  { id: 'royal' },
+  { id: 'emerald' },
+  { id: 'paper' },
+  { id: 'contrast' },
 ];
 
 export const FELTS = [
-  { id: 'venue', name: 'Venue default' },
-  { id: 'green', name: 'Casino green', felt: '#1f6b3e', dark: '#0c3a20' },
-  { id: 'blue', name: 'Midnight blue', felt: '#1d4f86', dark: '#0b2445' },
-  { id: 'red', name: 'Burgundy', felt: '#8a2230', dark: '#420c15' },
-  { id: 'purple', name: 'Royal purple', felt: '#5b2a86', dark: '#2a0f45' },
-  { id: 'teal', name: 'Teal', felt: '#146a6a', dark: '#063434' },
-  { id: 'black', name: 'Black', felt: '#2a2a2e', dark: '#0d0d10' },
-  { id: 'custom', name: 'Custom colour' },
+  { id: 'venue' },
+  { id: 'green', felt: '#1f6b3e', dark: '#0c3a20' },
+  { id: 'blue', felt: '#1d4f86', dark: '#0b2445' },
+  { id: 'red', felt: '#8a2230', dark: '#420c15' },
+  { id: 'purple', felt: '#5b2a86', dark: '#2a0f45' },
+  { id: 'teal', felt: '#146a6a', dark: '#063434' },
+  { id: 'black', felt: '#2a2a2e', dark: '#0d0d10' },
+  { id: 'custom' },
 ];
 
 export const SPEEDS = [
-  { id: 'slow', label: 'Relaxed', mult: 1.5 },
-  { id: 'normal', label: 'Normal', mult: 1 },
-  { id: 'fast', label: 'Fast', mult: 0.55 },
-  { id: 'turbo', label: 'Turbo', mult: 0.25 },
+  { id: 'slow', mult: 1.5 },
+  { id: 'normal', mult: 1 },
+  { id: 'fast', mult: 0.55 },
+  { id: 'turbo', mult: 0.25 },
 ];
 
 export function defaults() {
@@ -61,6 +64,7 @@ export function defaults() {
   for (const a of ACTIONS) keys[a.id] = [...a.keys];
   return {
     name: '',
+    lang: 'auto', // auto | en | sv
     keys,
     theme: 'gold',
     felt: 'venue',
@@ -130,14 +134,15 @@ export function keyMap() {
 /** Human readable name of a key code. */
 export function keyName(code) {
   if (!code) return '—';
-  const named = { Space: 'Space', Enter: 'Enter', Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
-    ShiftLeft: 'L-Shift', ShiftRight: 'R-Shift', ControlLeft: 'L-Ctrl', ControlRight: 'R-Ctrl', AltLeft: 'L-Alt', AltRight: 'R-Alt',
-    Backspace: 'Backspace', Tab: 'Tab', Equal: '=', Minus: '-', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'",
+  const named = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
+    Equal: '=', Minus: '-', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'",
     Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Backquote: '`' };
+  const words = ['Space', 'Enter', 'Escape', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'Backspace', 'Tab'];
+  if (words.includes(code)) return t('key.' + code);
   if (named[code]) return named[code];
   let m = /^Key([A-Z])$/.exec(code); if (m) return m[1];
   m = /^Digit(\d)$/.exec(code); if (m) return m[1];
-  m = /^Numpad(.+)$/.exec(code); if (m) return 'Num ' + m[1];
+  m = /^Numpad(.+)$/.exec(code); if (m) return t('key.numpad', { key: m[1] });
   return code;
 }
 

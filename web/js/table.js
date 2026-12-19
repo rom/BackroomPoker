@@ -11,14 +11,15 @@ import { cardURL, backURL } from './cards.js';
 import { avatarURL } from './avatars.js';
 import { chipPile } from './chips.js';
 import * as settings from './settings.js';
+import { t, tOr, pick, ordinal, handName, streetName, joinNames, itemText, difficultyName, resultTitle } from './i18n.js';
 
-const TITLES = ['Fish', 'Rookie', 'Regular', 'Grinder', 'Card Sharp', 'Shark', 'High Roller', 'Pro', 'Champion', 'Legend', 'Poker God'];
+const TITLES = 11; // level.title.0 (Fish) .. level.title.10 (Poker God)
 export const levelXP = (l) => 50 * l * (l - 1);
 export const levelOf = (xp) => { let l = 1; while (levelXP(l + 1) <= xp && l < 999) l++; return l; };
-export const titleOf = (l) => TITLES[Math.min(TITLES.length - 1, Math.floor((l - 1) / 3))];
+export const titleOf = (l) => t(`level.title.${Math.max(0, Math.min(TITLES - 1, Math.floor((l - 1) / 3)))}`);
 
-const ACTION_LABEL = { fold: 'Fold', check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise', allin: 'All in' };
-const POST_LABEL = { sb: 'Small blind', bb: 'Big blind', ante: 'Ante', bringin: 'Bring-in' };
+// playing styles as the server words them -> i18n keys
+const STYLE_KEY = { 'Tight-aggressive': 'tag', Rock: 'rock', 'Loose-aggressive': 'lag', 'Calling station': 'station' };
 
 export class Table {
   /**
@@ -40,6 +41,7 @@ export class Table {
     this.focusIdx = 1;
     this.raiseTo = 0;
     this.geo = null;
+    this.live = new Set(); // elements whose text is re-worded on a language change
     this.build();
     this.ro = new ResizeObserver(() => this.layout(true));
     this.ro.observe(this.stage);
@@ -68,14 +70,14 @@ export class Table {
         h('div', { class: 'hud-blinds' }),
         h('div', { class: 'hud-level' })),
       h('div', { class: 'hud-right' },
-        h('div', { class: 'xp', title: 'Experience' },
+        h('div', { class: 'xp' },
           h('div', { class: 'xp-badge' }, h('span', { class: 'xp-lvl' }, '1')),
           h('div', { class: 'xp-body' },
             h('div', { class: 'xp-title' }),
             h('div', { class: 'xp-bar' }, h('div', { class: 'xp-fill' })),
             h('div', { class: 'xp-num' }))),
-        h('button', { class: 'icon-btn hud-help', title: 'Hand rankings (H)', 'aria-label': 'Hand rankings', onClick: () => this.o.onHelp() }, '?'),
-        h('button', { class: 'icon-btn hud-menu', title: 'Menu (Esc)', 'aria-label': 'Menu', onClick: () => this.o.onMenu() },
+        h('button', { class: 'icon-btn hud-help', onClick: () => this.o.onHelp() }, '?'),
+        h('button', { class: 'icon-btn hud-menu', onClick: () => this.o.onMenu() },
           h('span', { class: 'burger' }))));
     this.felt = h('div', { class: 'felt-wrap' },
       h('div', { class: 'rail' }),
@@ -85,7 +87,7 @@ export class Table {
         h('div', { class: 'felt-sub' })));
     this.layer = h('div', { class: 'layer' });
     this.shoe = h('div', { class: 'shoe' }, h('img', { alt: '' }), h('img', { alt: '' }), h('img', { alt: '' }));
-    this.button = h('div', { class: 'dealer-btn', title: 'Dealer' }, 'D');
+    this.button = h('div', { class: 'dealer-btn' }, 'D');
     this.pot = h('div', { class: 'pot' }, h('div', { class: 'pot-pile' }), h('div', { class: 'pot-amt' }));
     this.streetLabel = h('div', { class: 'street-label' });
     this.banner = h('div', { class: 'banner' });
@@ -94,11 +96,52 @@ export class Table {
     this.bar = h('footer', { class: 'actionbar' });
     this.root.append(this.hud, this.stage, this.bar);
     this.refreshArt();
+    this.labelChrome();
+  }
+
+  /** Titles and labels of the fixed parts of the table. */
+  labelChrome() {
+    $('.xp', this.hud).title = t('hud.experience');
+    const help = $('.hud-help', this.hud);
+    help.title = t('hud.help');
+    help.setAttribute('aria-label', t('hud.helpLabel'));
+    const menu = $('.hud-menu', this.hud);
+    menu.title = t('hud.menu');
+    menu.setAttribute('aria-label', t('hud.menuLabel'));
+    this.button.title = t('hud.dealer');
+  }
+
+  /**
+   * Re-word everything after the language changed: HUD, seats, labels that
+   * were set by events, and the action bar. The game itself is untouched.
+   */
+  relabel() {
+    if (!this.state) return;
+    this.labelChrome();
+    if (this.venue) this.setVenue(this.venue);
+    this.state.seats.forEach((s, i) => { if (this.seatEls[i]) this.fillSeat(this.seatEls[i], s); });
+    for (const el of this.live) {
+      if (!el.isConnected) { this.live.delete(el); continue; }
+      el.textContent = el.i18n();
+    }
+    this.pot.dataset.amount = '';
+    this.setPot(this.state.pot);
+    for (const [i, el] of this.bets) { el.dataset.amount = ''; this.setBet(i, this.state.seats[i].bet, true); }
+    this.renderHud();
+    this.renderXP(false);
+    if (!this.busy) this.renderBar();
+  }
+
+  /** Set an element's text from fn() and re-run fn when the language changes. */
+  tx(el, fn) {
+    el.i18n = fn;
+    el.textContent = fn();
+    if (fn() === '') this.live.delete(el); else this.live.add(el);
   }
 
   setVenue(v) {
     this.venue = v;
-    $('.hud-venue', this.hud).textContent = v.name;
+    $('.hud-venue', this.hud).textContent = itemText('venue', v.id, 'name', v.name);
     this.applyFelt();
   }
 
@@ -331,7 +374,9 @@ export class Table {
   fillSeat(el, s) {
     $('.seat-avatar img', el).src = avatarURL({ seed: s.human ? 'player' : s.char });
     $('.seat-name', el).textContent = s.name;
-    el.title = s.human ? 'You' : `${s.name}${s.style ? ' — ' + s.style : ''}${s.bio ? '\n' + s.bio : ''}`;
+    const style = s.style ? tOr(`style.${STYLE_KEY[s.style]}`, s.style) : '';
+    const bio = s.char ? tOr(`bio.${s.char}`, s.bio) : s.bio;
+    el.title = s.human ? t('common.you') : `${s.name}${style ? ' — ' + style : ''}${bio ? '\n' + bio : ''}`;
     const st = $('.seat-stack', el);
     st.dataset.value = String(s.stack);
     st.textContent = chips(s.stack);
@@ -340,16 +385,17 @@ export class Table {
   renderHud() {
     const s = this.state;
     const v = s.variant;
-    const struct = { nolimit: 'No Limit', potlimit: 'Pot Limit', fixed: 'Fixed Limit' }[s.config.structure];
-    $('.hud-game', this.hud).textContent = `${struct} ${v.short} · ${s.difficulty.name}`;
+    const struct = itemText('structure', s.config.structure, 'name', '');
+    $('.hud-game', this.hud).textContent = t('hud.game', { struct, variant: itemText('variant', v.id, 'short', v.short), difficulty: difficultyName(s.difficulty) });
+    const ante = s.ante ? t('hud.ante', { ante: chips(s.ante) }) : '';
     $('.hud-blinds', this.hud).textContent = v.kind === 'stud'
-      ? `Limits ${chips(s.bb)}/${chips(s.bb * 2)}${s.ante ? ` · Ante ${chips(s.ante)}` : ''}`
-      : `Blinds ${chips(s.sb)}/${chips(s.bb)}${s.ante ? ` · Ante ${chips(s.ante)}` : ''}`;
+      ? t('hud.limits', { small: chips(s.bb), big: chips(s.bb * 2) }) + ante
+      : t('hud.blinds', { small: chips(s.sb), big: chips(s.bb) }) + ante;
     const lvl = s.config.mode === 'tournament'
-      ? `Level ${s.level} · Hand ${s.hand}${s.nextLevelIn ? ` · up in ${s.nextLevelIn}` : ''}`
-      : `Cash game · Hand ${s.hand}`;
+      ? t('hud.level', { level: s.level, hand: s.hand }) + (s.nextLevelIn ? t('hud.levelUp', { n: s.nextLevelIn }) : '')
+      : t('hud.cash', { hand: s.hand });
     $('.hud-level', this.hud).textContent = lvl;
-    $('.felt-sub', this.felt).textContent = `${struct} ${v.name}`;
+    $('.felt-sub', this.felt).textContent = t('hud.felt', { struct, variant: itemText('variant', v.id, 'name', v.name) });
   }
 
   renderXP(animate = true) {
@@ -358,12 +404,13 @@ export class Table {
     const lvl = levelOf(p.xp);
     const lo = levelXP(lvl), hi = levelXP(lvl + 1);
     $('.xp-lvl', this.hud).textContent = lvl;
-    $('.xp-title', this.hud).textContent = `${titleOf(lvl)} · Level ${lvl}`;
+    $('.xp-title', this.hud).textContent = t('hud.xpTitle', { title: titleOf(lvl), level: lvl });
     const fill = $('.xp-fill', this.hud);
     fill.style.width = Math.max(2, Math.min(100, ((p.xp - lo) / (hi - lo)) * 100)) + '%';
     const num = $('.xp-num', this.hud);
-    if (animate) countTo(num, p.xp, 700, (v) => `${chips(v)} / ${chips(hi)} XP`);
-    else { num.dataset.value = p.xp; num.textContent = `${chips(p.xp)} / ${chips(hi)} XP`; }
+    const fmt = (v) => t('hud.xpNum', { xp: chips(v), next: chips(hi) });
+    if (animate) countTo(num, p.xp, 700, fmt);
+    else { num.dataset.value = p.xp; num.textContent = fmt(p.xp); }
   }
 
   makeCard(code, owner, idx) {
@@ -407,7 +454,8 @@ export class Table {
       el.classList.toggle('folded', s.folded);
       el.classList.toggle('out', s.out);
       el.classList.toggle('allin', s.allIn && !s.folded);
-      $('.seat-ribbon', el).textContent = s.out ? 'Busted' : (s.allIn && !s.folded ? 'All in' : '');
+      const rib = $('.seat-ribbon', el);
+      if (s.out) { if (!rib.textContent) this.tx(rib, () => t('table.busted')); } else this.tx(rib, () => (s.allIn && !s.folded ? t('table.allIn') : ''));
       if (!s.last) this.setActionText(i, '');
       // cards
       const want = state.phase === 'idle' || (s.folded && !s.human) || s.out ? [] : s.cards;
@@ -489,15 +537,21 @@ export class Table {
     if (Number(this.pot.dataset.amount) !== amount) {
       this.pot.dataset.amount = amount;
       $('.pot-pile', this.pot).replaceChildren(chipPile(amount, { columns: 4, max: 40 }));
-      $('.pot-amt', this.pot).textContent = amount ? `Pot ${chips(amount)}` : '';
+      $('.pot-amt', this.pot).textContent = amount ? t('table.pot', { amount: chips(amount) }) : '';
     }
   }
 
+  /** Set a seat's action badge; text is a string or a function (re-worded on a language change). */
   setActionText(i, text, kind = '') {
     const el = this.seatEls[i] && $('.seat-action', this.seatEls[i]);
     if (!el) return;
-    el.textContent = text;
-    el.className = `seat-action ${text ? 'show' : ''} act-${kind}`;
+    this.tx(el, typeof text === 'function' ? text : () => text);
+    el.className = `seat-action ${el.textContent ? 'show' : ''} act-${kind}`;
+  }
+
+  /** Set the street label in the middle of the table. */
+  setStreet(fn) {
+    this.tx(this.streetLabel, fn);
   }
 
   // ---------------------------------------------------------------- animation
@@ -556,7 +610,7 @@ export class Table {
     this.renderHud();
     this.sfx('levelup');
     if (this.audio) this.audio.setIntensity(Math.min(1, (e.level - 1) / 8));
-    await this.showBanner(`<small>Blinds up</small>Level ${e.level}<em>${chips(e.sb)} / ${chips(e.bb)}${e.ante ? ` · ante ${chips(e.ante)}` : ''}</em>`, 'banner-level', 1500);
+    await this.showBanner(`<small>${esc(t('banner.blindsUp'))}</small>${esc(t('banner.level', { level: e.level }))}<em>${chips(e.sb)} / ${chips(e.bb)}${e.ante ? esc(t('banner.ante', { ante: chips(e.ante) })) : ''}</em>`, 'banner-level', 1500);
   }
 
   async ev_handStart(e) {
@@ -581,11 +635,12 @@ export class Table {
       const el = this.seatEls[x.seat];
       el.classList.remove('folded', 'allin', 'winner', 'thinking');
       el.classList.toggle('out', x.out);
-      $('.seat-ribbon', el).textContent = x.out ? 'Busted' : '';
+      if (!x.out) this.tx($('.seat-ribbon', el), () => '');
+      else if (!$('.seat-ribbon', el).textContent) this.tx($('.seat-ribbon', el), () => t('table.busted'));
       this.setActionText(x.seat, '');
     });
     this.setPot(0);
-    this.streetLabel.textContent = '';
+    this.setStreet(() => '');
     this.renderHud();
     this.button.classList.remove('hidden');
     const b = this.buttonPos(e.dealer);
@@ -604,7 +659,7 @@ export class Table {
       this.flyChips(e.seat, e.amount, this.potPos());
     } else {
       this.setBet(e.seat, e.bet);
-      this.setActionText(e.seat, POST_LABEL[e.kind] || '', 'post');
+      this.setActionText(e.seat, () => tOr(`post.${e.kind}`, ''), 'post');
     }
     this.sfx('chip', { pan: this.panOf(e.seat) });
     await sleep(this.t(e.kind === 'ante' ? 90 : 220));
@@ -639,7 +694,9 @@ export class Table {
 
   async ev_street(e) {
     this.state.street = e.street;
-    this.streetLabel.textContent = e.street;
+    this.state.streetIndex = e.index;
+    const kind = this.state.variant.kind;
+    this.setStreet(() => streetName(kind, e.index, e.street));
     this.streetLabel.classList.remove('pop');
     this.streetLabel.getBoundingClientRect();
     this.streetLabel.classList.add('pop');
@@ -653,17 +710,19 @@ export class Table {
     const el = this.seatEls[i];
     if (!s.human && settings.get().thinking) {
       el.classList.add('thinking');
-      this.renderStatus(`${s.name} is thinking…`);
+      this.renderStatus(t('table.thinking', { name: s.name }), '', true);
       await sleep(this.t(380 + Math.random() * 520 + (e.action === 'raise' || e.action === 'allin' ? 250 : 0)));
       el.classList.remove('thinking');
     }
     s.stack = e.stack; s.bet = e.bet;
-    const label = e.action === 'call' && e.allIn ? 'All in' : ACTION_LABEL[e.action];
-    let text = label;
-    if (e.action === 'bet' || e.action === 'raise') text = `${label} ${chips(e.bet, true)}`;
-    if (e.action === 'call') text = `${label} ${chips(e.added, true)}`;
-    if (e.action === 'allin') text = `All in ${chips(e.bet, true)}`;
-    s.last = text;
+    const text = () => {
+      if (e.action === 'call' && e.allIn) return t('act.allinN', { amount: chips(e.added, true) });
+      if (e.action === 'bet' || e.action === 'raise') return t(`act.${e.action}N`, { amount: chips(e.bet, true) });
+      if (e.action === 'call') return t('act.callN', { amount: chips(e.added, true) });
+      if (e.action === 'allin') return t('act.allinN', { amount: chips(e.bet, true) });
+      return tOr(`act.${e.action}`, e.action);
+    };
+    s.last = text();
     this.setActionText(i, text, e.action);
     countTo($('.seat-stack', el), e.stack, this.t(300));
     switch (e.action) {
@@ -688,7 +747,7 @@ export class Table {
       default:
         this.setBet(i, e.bet);
         this.sfx(e.action === 'allin' || e.allIn ? 'allin' : e.action === 'call' ? 'call' : 'raise', { pan: this.panOf(i), amount: Math.min(1, e.added / (this.state.bb * 20)) });
-        if (e.allIn) { s.allIn = true; el.classList.add('allin'); $('.seat-ribbon', el).textContent = 'All in'; }
+        if (e.allIn) { s.allIn = true; el.classList.add('allin'); this.tx($('.seat-ribbon', el), () => t('table.allIn')); }
     }
     await sleep(this.t(s.human ? 200 : 340));
   }
@@ -697,7 +756,8 @@ export class Table {
     if (!settings.get().quips) return;
     const el = this.seatEls[e.seat];
     if (!el) return;
-    const b = h('div', { class: 'bubble' }, e.text);
+    const line = e.quip && typeof e.n === 'number' ? pick(`quip.${e.quip}`, e.n) : '';
+    const b = h('div', { class: 'bubble' }, line || e.text);
     b.dataset.seat = e.seat;
     this.layer.append(b);
     this.placeBubble(b);
@@ -744,7 +804,9 @@ export class Table {
 
   async ev_board(e) {
     const start = this.state.board.length;
-    this.streetLabel.textContent = e.street;
+    const kind = this.state.variant.kind;
+    this.state.streetIndex = e.index;
+    this.setStreet(() => streetName(kind, e.index, e.street));
     for (let k = 0; k < e.cards.length; k++) {
       const idx = start + k;
       this.state.board.push(e.cards[k]);
@@ -768,14 +830,15 @@ export class Table {
   }
 
   async ev_drawStart() {
-    this.streetLabel.textContent = 'The draw';
+    this.setStreet(() => t('street.theDraw'));
     await sleep(this.t(200));
   }
 
   async ev_draw(e) {
     const i = e.seat;
     const s = this.state.seats[i];
-    this.setActionText(i, e.discard.length ? `Draws ${e.discard.length}` : 'Stands pat', 'draw');
+    const n = e.discard.length;
+    this.setActionText(i, () => (n ? t('act.draws', { n }) : t('act.standsPat')), 'draw');
     if (!s.human) {
       this.seatEls[i].classList.add('thinking');
       await sleep(this.t(450));
@@ -817,22 +880,23 @@ export class Table {
   }
 
   async ev_reveal(e) {
-    this.streetLabel.textContent = 'All in!';
+    this.setStreet(() => t('street.allIn'));
     this.sfx('allin');
     for (const x of e.hands) { await this.revealSeat(x.seat, x.cards); await sleep(this.t(260)); }
     await sleep(this.t(500));
   }
 
   async ev_showdown(e) {
-    this.streetLabel.textContent = 'Showdown';
+    this.setStreet(() => t('street.showdown'));
     this.state.phase = 'showdown';
     for (const x of e.hands) {
       await this.revealSeat(x.seat, x.cards);
-      this.handLabel(x.seat, x.desc);
+      this.handLabel(x.seat, () => handName(x.hand, x.desc));
       await sleep(this.t(520));
     }
   }
 
+  /** Label a seat's hand; text is a function, re-worded on a language change. */
   handLabel(i, text, win = false) {
     let el = $(`.hand-label[data-seat="${i}"]`, this.layer);
     if (!el) {
@@ -840,7 +904,7 @@ export class Table {
       el.dataset.seat = i;
       this.layer.append(el);
     }
-    el.textContent = text;
+    this.tx(el, text);
     el.classList.toggle('win', win);
     const p = this.seatPos(i);
     const g = this.geo;
@@ -851,8 +915,8 @@ export class Table {
   }
 
   async ev_win(e) {
-    const names = e.winners.map((w) => (this.state.seats[w.seat].human ? 'You' : this.state.seats[w.seat].name));
     const human = e.winners.some((w) => w.seat === 0);
+    const desc = () => handName(e.hand, e.desc);
     // highlight the winning cards
     if (e.best && e.best.length) {
       for (const c of this.cards.values()) {
@@ -865,12 +929,14 @@ export class Table {
     }
     for (const w of e.winners) {
       this.seatEls[w.seat].classList.add('winner');
-      if (e.desc) this.handLabel(w.seat, e.desc, true);
+      if (e.desc || e.hand) this.handLabel(w.seat, desc, true);
     }
-    const verb = names.length > 1 ? 'split' : (names[0] === 'You' ? 'win' : 'wins');
-    const what = e.showdown && e.desc ? ` with ${e.desc}` : '';
-    const potName = e.potName && e.potName !== 'Pot' ? ` the ${e.potName.toLowerCase()}` : '';
-    const msg = `${names.join(' & ')} ${verb}${potName} · ${chips(e.amount)}${what}`;
+    const msg = () => {
+      const names = e.winners.map((w) => (this.state.seats[w.seat].human ? t('common.you') : this.state.seats[w.seat].name));
+      const hand = e.showdown && (e.desc || e.hand) ? t('win.with', { hand: handName(e.hand, e.desc, true) }) : '';
+      const p = { pot: potPhrase(e), amount: chips(e.amount), hand, name: names[0], names: joinNames(names) };
+      return t(names.length > 1 ? 'win.split' : human ? 'win.you' : 'win.one', p);
+    };
     this.renderStatus(msg, human ? 'good' : '');
     if (human) this.sfx(e.amount >= this.state.bb * 25 ? 'bigwin' : 'win');
     else if (this.state.seats[0].folded === false && e.showdown) this.sfx('lose');
@@ -908,10 +974,10 @@ export class Table {
     const el = this.seatEls[e.seat];
     s.out = this.state.config.mode === 'tournament' || s.human;
     el.classList.add('out');
-    const pl = this.state.config.mode === 'tournament' ? ` · ${ordinal(e.place)}` : '';
-    $('.seat-ribbon', el).textContent = `Busted${pl}`;
+    const tour = this.state.config.mode === 'tournament' && e.place > 0;
+    this.tx($('.seat-ribbon', el), () => (tour ? t('table.bustedPlace', { place: ordinal(e.place) }) : t('table.busted')));
     this.sfx('bust', { pan: this.panOf(e.seat) });
-    if (!s.human) this.renderStatus(`${s.name} is out${pl ? ' in ' + ordinal(e.place) + ' place' : ''}.`);
+    if (!s.human) this.renderStatus(() => (tour ? t('table.outPlace', { name: s.name, place: ordinal(e.place) }) : t('table.out', { name: s.name })));
     await sleep(this.t(700));
   }
 
@@ -920,14 +986,15 @@ export class Table {
     this.player.xp += e.amount;
     this.state.xp = e.total;
     const after = levelOf(this.player.xp);
-    const pop = h('div', { class: 'xp-pop' }, `+${e.amount} XP`, h('small', {}, e.reason));
+    const reason = e.key ? tOr(`xp.${e.key}`, e.reason, { level: e.level, name: e.name }) : e.reason;
+    const pop = h('div', { class: 'xp-pop' }, t('xp.gain', { n: chips(e.amount) }), h('small', {}, reason));
     $('.xp', this.hud).append(pop);
     setTimeout(() => pop.remove(), 2200);
     this.sfx('xp');
     this.renderXP();
     if (after > before) {
       this.sfx('levelup');
-      await this.showBanner(`<small>Level up!</small>Level ${after}<em>${titleOf(after)}</em>`, 'banner-xp', 1800);
+      await this.showBanner(`<small>${esc(t('banner.levelUp'))}</small>${esc(t('banner.level', { level: after }))}<em>${esc(titleOf(after))}</em>`, 'banner-xp', 1800);
     } else {
       await sleep(this.t(250));
     }
@@ -944,11 +1011,13 @@ export class Table {
 
   // ---------------------------------------------------------------- action bar
 
-  renderStatus(text, cls = '') {
-    if (!/thinking…$/.test(text)) { this.lastStatus = text; this.lastStatusCls = cls; }
-    let st = $('.bar-status', this.bar);
+  /** Show a status line in the bar; text is a string or a function. transient: not kept for the next bar. */
+  renderStatus(text, cls = '', transient = false) {
+    const fn = typeof text === 'function' ? text : () => text;
+    if (!transient) { this.lastStatus = fn; this.lastStatusCls = cls; }
+    const st = $('.bar-status', this.bar);
     if (!st) return;
-    st.textContent = text;
+    st.textContent = fn();
     st.className = `bar-status ${cls}`;
   }
 
@@ -958,8 +1027,9 @@ export class Table {
     clearTimeout(this.autoTimer);
     clearInterval(this.autoTick);
     if (!s) return;
-    const hint = !waiting && !this.busy && settings.get().handHint && s.handDesc && !s.seats[0].folded && !s.seats[0].out
-      ? h('div', { class: 'hand-hint' }, h('small', {}, 'Your hand'), s.handDesc) : null;
+    const handText = handName(s.handCode, s.handDesc);
+    const hint = !waiting && !this.busy && settings.get().handHint && handText && !s.seats[0].folded && !s.seats[0].out
+      ? h('div', { class: 'hand-hint' }, h('small', {}, t('table.yourHand')), handText) : null;
     const items = [];
     this.focusables = [];
     if (waiting || this.busy) {
@@ -969,7 +1039,7 @@ export class Table {
     }
     if (s.phase === 'gameOver') {
       this.bar.className = 'actionbar';
-      this.bar.replaceChildren(h('div', { class: 'bar-status' }, s.result ? s.result.title : 'Game over'));
+      this.bar.replaceChildren(h('div', { class: 'bar-status' }, s.result ? resultTitle(s.result, s.config.mode) : t('table.gameOver')));
       return;
     }
     if (s.prompt) {
@@ -979,20 +1049,19 @@ export class Table {
         this.raiseTo = p.minTo;
         this.lastPromptHand = s.hand + ':' + s.street + ':' + p.minTo;
       }
-      const fold = btn('Fold', 'fold', 'act-fold', () => this.o.onAction('fold'));
+      const fold = btn(t('btn.fold'), 'fold', 'act-fold', () => this.o.onAction('fold'));
       const call = p.canCheck
-        ? btn('Check', 'call', 'act-check', () => this.o.onAction('check'))
-        : btn(p.toCall >= p.stack ? `All in ${chips(p.toCall)}` : `Call ${chips(p.toCall)}`, 'call', 'act-call', () => this.o.onAction('call'));
+        ? btn(t('btn.check'), 'call', 'act-check', () => this.o.onAction('check'))
+        : btn(t(p.toCall >= p.stack ? 'btn.allin' : 'btn.call', { amount: chips(p.toCall) }), 'call', 'act-call', () => this.o.onAction('call'));
       items.push(fold, call);
       const allInTo = p.bet + p.stack;
       let raise = null, allin = null, ctrl = null;
       if (p.canRaise) {
-        const verb = p.isBet ? 'Bet' : 'Raise to';
-        raise = btn(`${verb} ${chips(this.raiseTo)}`, 'raise', 'act-raise', () => this.o.onAction(this.raiseTo >= allInTo ? 'allin' : (p.isBet ? 'bet' : 'raise'), this.raiseTo));
+        raise = btn(t(p.isBet ? 'btn.bet' : 'btn.raise', { amount: chips(this.raiseTo) }), 'raise', 'act-raise', () => this.o.onAction(this.raiseTo >= allInTo ? 'allin' : (p.isBet ? 'bet' : 'raise'), this.raiseTo));
         this.raiseBtn = raise;
         items.push(raise);
         if (!p.fixed && p.maxTo >= allInTo && allInTo > p.minTo) {
-          allin = btn(`All in ${chips(allInTo)}`, 'allin', 'act-allin', () => this.o.onAction('allin'));
+          allin = btn(t('btn.allin', { amount: chips(allInTo) }), 'allin', 'act-allin', () => this.o.onAction('allin'));
           items.push(allin);
         }
         if (!p.fixed && p.maxTo > p.minTo) ctrl = this.betControl(p);
@@ -1010,13 +1079,13 @@ export class Table {
     if (s.draw) {
       this.bar.className = 'actionbar my-turn';
       const n = this.selected.size;
-      const go = btn(n ? `Exchange ${n} card${n > 1 ? 's' : ''}` : 'Stand pat', 'drawGo', 'act-raise', () => this.o.onDraw([...this.selected].sort()));
+      const go = btn(n ? t('btn.exchange', { n }) : t('btn.standPat'), 'drawGo', 'act-raise', () => this.o.onDraw([...this.selected].sort()));
       this.focusables = [go];
       this.focusIdx = 0;
       const keepsAce = this.state.seats[0].cards.some((c, k) => !this.selected.has(k) && c[0] === 'A');
       const max = keepsAce ? s.draw.maxAce : s.draw.max;
       this.bar.replaceChildren(
-        h('div', { class: 'bar-row' }, hint, h('div', { class: 'draw-help' }, `Tap the cards to exchange (up to ${s.draw.max}, ${s.draw.maxAce} if you keep an ace) · keys 1–5`)),
+        h('div', { class: 'bar-row' }, hint, h('div', { class: 'draw-help' }, t('draw.help', { max: s.draw.max, maxAce: s.draw.maxAce }))),
         h('div', { class: 'bar-buttons' }, go));
       if (n > max) go.disabled = true;
       this.highlightFocus();
@@ -1025,16 +1094,16 @@ export class Table {
     if (s.phase === 'handOver' || s.phase === 'idle') {
       this.bar.className = 'actionbar';
       const auto = settings.get().autoDeal;
-      const next = btn(s.phase === 'idle' ? 'Deal the first hand' : 'Deal next hand', 'confirm', 'act-raise', () => this.o.onNext());
+      const next = btn(s.phase === 'idle' ? t('btn.dealFirst') : t('btn.dealNext'), 'confirm', 'act-raise', () => this.o.onNext());
       this.focusables = [next];
       this.focusIdx = 0;
       const status = h('div', { class: 'bar-status' }, '');
       this.bar.replaceChildren(h('div', { class: 'bar-row' }, hint, status), h('div', { class: 'bar-buttons' }, next));
-      if (this.lastStatus) { status.textContent = this.lastStatus; status.className = `bar-status ${this.lastStatusCls || ''}`; }
+      if (this.lastStatus) { status.textContent = this.lastStatus(); status.className = `bar-status ${this.lastStatusCls || ''}`; }
       this.highlightFocus();
       if (auto > 0 && s.phase === 'handOver') {
         let left = auto;
-        const lbl = () => { next.firstChild.textContent = `Deal next hand (${left})`; };
+        const lbl = () => { next.firstChild.textContent = t('btn.dealNextIn', { n: left }); };
         lbl();
         this.autoTick = setInterval(() => { left--; if (left > 0) lbl(); }, 1000);
         this.autoTimer = setTimeout(() => { clearInterval(this.autoTick); this.o.onNext(); }, auto * 1000);
@@ -1049,7 +1118,7 @@ export class Table {
     const step = Math.max(1, p.step);
     const allInTo = p.bet + p.stack;
     const max = Math.min(p.maxTo, allInTo);
-    const range = h('input', { type: 'range', min: p.minTo, max, step, value: this.raiseTo, 'aria-label': 'Bet size',
+    const range = h('input', { type: 'range', min: p.minTo, max, step, value: this.raiseTo, 'aria-label': t('bet.size'),
       onInput: (e) => this.setRaise(Number(e.target.value), p) });
     this.raiseRange = range;
     const preset = (label, v) => h('button', { class: 'chip-btn', onClick: () => this.setRaise(v, p) }, label);
@@ -1057,11 +1126,11 @@ export class Table {
     const cur = p.bet + p.toCall;
     const frac = (f) => Math.round((cur + potAfter * f) / step) * step;
     return h('div', { class: 'betctl' },
-      h('button', { class: 'chip-btn round', 'aria-label': 'Less', onClick: () => this.setRaise(this.raiseTo - this.betStep(p), p) }, '−'),
+      h('button', { class: 'chip-btn round', 'aria-label': t('bet.less'), onClick: () => this.setRaise(this.raiseTo - this.betStep(p), p) }, '−'),
       range,
-      h('button', { class: 'chip-btn round', 'aria-label': 'More', onClick: () => this.setRaise(this.raiseTo + this.betStep(p), p) }, '+'),
+      h('button', { class: 'chip-btn round', 'aria-label': t('bet.more'), onClick: () => this.setRaise(this.raiseTo + this.betStep(p), p) }, '+'),
       h('div', { class: 'presets' },
-        preset('½ pot', frac(0.5)), preset('¾ pot', frac(0.75)), preset('Pot', p.potTo), preset('Max', max)));
+        preset(t('bet.half'), frac(0.5)), preset(t('bet.threeQuarters'), frac(0.75)), preset(t('bet.pot'), p.potTo), preset(t('bet.max'), max)));
   }
 
   betStep(p) {
@@ -1077,8 +1146,9 @@ export class Table {
     this.raiseTo = Math.max(p.minTo, Math.min(max, Math.round(v)));
     if (this.raiseRange) this.raiseRange.value = this.raiseTo;
     if (this.raiseBtn) {
-      const verb = p.isBet ? 'Bet' : 'Raise to';
-      this.raiseBtn.firstChild.textContent = this.raiseTo >= allInTo ? `All in ${chips(allInTo)}` : `${verb} ${chips(this.raiseTo)}`;
+      this.raiseBtn.firstChild.textContent = this.raiseTo >= allInTo
+        ? t('btn.allin', { amount: chips(allInTo) })
+        : t(p.isBet ? 'btn.bet' : 'btn.raise', { amount: chips(this.raiseTo) });
     }
     this.sfx('chip', { amount: 0.1 });
   }
@@ -1148,9 +1218,21 @@ function place(el, x, y) {
   el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
 }
 
-function ordinal(n) {
-  const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
-  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+/** The pot part of a win message: '' / ' the main pot' / ' side pot 2'. */
+function potPhrase(e) {
+  const count = e.potCount, idx = e.potIndex;
+  if (typeof count === 'number') {
+    if (count <= 1) return t('win.singlePot');
+    return idx > 0 ? t('win.sidePot', { n: idx }) : t('win.mainPot');
+  }
+  // older servers: the English pot name
+  const m = /^Side pot (\d+)$/.exec(e.potName || '');
+  if (m) return t('win.sidePot', { n: Number(m[1]) });
+  return e.potName === 'Main pot' ? t('win.mainPot') : t('win.singlePot');
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
 /** Darken (amt<0) or lighten a hex colour. */

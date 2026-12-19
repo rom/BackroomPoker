@@ -221,3 +221,30 @@ func BenchmarkEval7(b *testing.B) {
 		Eval(cs, false)
 	}
 }
+
+func TestHandCode(t *testing.T) {
+	cases := []struct {
+		cards string
+		short bool
+		want  [3]int
+	}{
+		{"Tc Jc Qc Kc Ac", false, [3]int{StraightFlush, 14, 0}},
+		{"Kc Kd Ks 4c 4d 9h 9s", false, [3]int{FullHouse, 13, 9}},
+		{"Ah Ad 7c 7d 2s", false, [3]int{TwoPair, 14, 7}},
+		{"9c 9d 2s 5h Kc", false, [3]int{OnePair, 9, 0}},
+		{"Ac 2d 3s 4h 5c", false, [3]int{Straight, 5, 0}},
+		{"Ac 6d 7s 8h 9c", true, [3]int{Straight, 9, 0}},
+		{"Ah 9h 7h 6h Kh", true, [3]int{Flush, 14, 0}},
+		{"Kc Kd Ks 6c 6d", true, [3]int{FullHouse, 13, 6}},
+		{"2c 7d 9s Jh Kc", false, [3]int{HighCard, 13, 0}},
+	}
+	for _, c := range cases {
+		got := Eval(MustParse(c.cards), c.short).Code(c.short)
+		if len(got) != 3 || got[0] != c.want[0] || got[1] != c.want[1] || got[2] != c.want[2] {
+			t.Errorf("%s (short %v): Code = %v, want %v", c.cards, c.short, got, c.want)
+		}
+	}
+	if got := HandValue(0).Code(false); got[0] != 0 || got[1] != 0 {
+		t.Errorf("empty hand: %v", got)
+	}
+}

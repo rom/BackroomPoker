@@ -1,5 +1,7 @@
 // JSON API client.
 
+import { t } from './i18n.js';
+
 async function call(method, path, body) {
   const opts = { method, headers: {}, credentials: 'same-origin', cache: 'no-store' };
   if (body !== undefined) {
@@ -10,12 +12,12 @@ async function call(method, path, body) {
   try {
     res = await fetch(path, opts);
   } catch {
-    throw new Error('The card room cannot be reached. Check your connection.');
+    throw new Error(t('app.unreachable'));
   }
   let data = null;
   try { data = await res.json(); } catch { /* empty */ }
   if (!res.ok) {
-    const err = new Error((data && data.error) || `Request failed (${res.status})`);
+    const err = new Error((data && data.error) || t('app.requestFailed', { status: res.status }));
     err.status = res.status;
     throw err;
   }

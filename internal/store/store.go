@@ -24,7 +24,10 @@ type Entry struct {
 	Structure  string    `json:"structure"`
 	Mode       string    `json:"mode"`
 	Venue      string    `json:"venue"`
-	Result     string    `json:"result"`
+	Result     string    `json:"result"` // English; clients word it from outcome, place and profit
+	Outcome    string    `json:"outcome,omitempty"`
+	Place      int       `json:"place,omitempty"`
+	Profit     int64     `json:"profit,omitempty"`
 	Hands      int       `json:"hands"`
 	Level      int       `json:"level"` // player level at the time
 }

@@ -39,6 +39,7 @@ type Config struct {
 	FrameAncestors string `json:"frameAncestors" help:"space separated origins allowed to frame the game (CSP frame-ancestors), e.g. the arcade launcher"`
 	ExitURL        string `json:"exitUrl" help:"where the Exit button goes when the game is not running inside the arcade launcher (empty = hide)"`
 	Title          string `json:"title" help:"name shown in the browser title"`
+	Language       string `json:"language" help:"language of the game: auto (from the browser), en or sv; players can change it in Settings"`
 
 	LogLevel  string `json:"logLevel" help:"debug, info, warn or error"`
 	LogFormat string `json:"logFormat" help:"text or json"`
@@ -108,7 +109,7 @@ func (d *Duration) Set(s string) error {
 // Default returns the built-in defaults.
 func Default() Config {
 	return Config{
-		Listen: "0.0.0.0", Port: 8090, DataDir: "data", Title: "BackroomPoker",
+		Listen: "0.0.0.0", Port: 8090, DataDir: "data", Title: "BackroomPoker", Language: "auto",
 		FrameAncestors: "'self'",
 		LogLevel:       "info", LogFormat: "text",
 		MaxGames: 500, MaxGamesIP: 8, GameTTL: Duration{2 * time.Hour}, RateLimit: 20,
@@ -387,6 +388,7 @@ func (c *Config) Validate() error {
 		add(errors.New("maxScores, topN (<= maxScores) and maxProfiles must be >= 1"))
 	}
 	add(oneOf("defaultVenue", c.DefaultVenue, venues))
+	add(oneOf("language", c.Language, []string{"auto", "en", "sv"}))
 	add(oneOf("defaultVariant", c.DefaultVariant, variants))
 	add(oneOf("defaultStructure", c.DefaultStructure, structures))
 	add(oneOf("defaultMode", c.DefaultMode, modes))

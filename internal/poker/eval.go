@@ -332,3 +332,25 @@ func straightName(hi int, short bool) string {
 	}
 	return rankNames[hi]
 }
+
+// Code is the language-neutral form of a hand for the client, which words
+// it in the player's language: [category, rank1, rank2]. The category is the
+// true one (HighCard..StraightFlush, after the short-deck slot swap). rank1
+// is the main rank (the high card of a straight, flush or high card, the
+// pair, the trips of a full house); rank2 is the second pair of two pair
+// and the pair of a full house, else 0. Ranks run 2..14 (ace); the short-
+// deck wheel A-6-7-8-9 reports 9. [0, 0, 0] means no hand yet.
+func (v HandValue) Code(short bool) []int {
+	k := func(i int) int { return int(v>>(16-4*i)) & 0xF }
+	cat := v.Category(short)
+	r1, r2 := k(0), 0
+	switch cat {
+	case TwoPair, FullHouse:
+		r2 = k(1)
+	case Straight, StraightFlush:
+		if r1 == 5 && short {
+			r1 = 9
+		}
+	}
+	return []int{cat, r1, r2}
+}

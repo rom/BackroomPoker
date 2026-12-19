@@ -445,10 +445,15 @@ var quips = map[string][]string{
 	"steal": {"Nobody wanted it?", "I'll take that.", "Too easy."},
 }
 
-func (g *Game) quip(s *Seat, kind string) string {
+// say lets a computer player comment. The event carries the English line
+// and, for the client to pick a line in the player's language, the kind of
+// remark (quip) and a random number n (the client uses n modulo the length
+// of its own list).
+func (g *Game) say(s *Seat, kind string) {
 	q := quips[kind]
 	if len(q) == 0 {
-		return ""
+		return
 	}
-	return q[g.rng.IntN(len(q))]
+	n := g.rng.IntN(1 << 16)
+	g.emit("say", "seat", s.Index, "text", q[n%len(q)], "quip", kind, "n", n)
 }

@@ -43,30 +43,34 @@ type DrawPrompt struct {
 
 // View is the state of the game as the human sees it.
 type View struct {
-	ID         string      `json:"id"`
-	Config     Config      `json:"config"`
-	Variant    Variant     `json:"variant"`
-	Difficulty Difficulty  `json:"difficulty"`
-	Hand       int         `json:"hand"`
-	Level      int         `json:"level"`
-	SB         int64       `json:"sb"`
-	BB         int64       `json:"bb"`
-	Ante       int64       `json:"ante"`
-	Dealer     int         `json:"dealer"`
-	Phase      string      `json:"phase"`
-	Street     string      `json:"street"`
-	Board      []string    `json:"board"`
-	Pot        int64       `json:"pot"`
-	Seats      []SeatView  `json:"seats"`
-	ToAct      int         `json:"toAct"`
-	Prompt     *Prompt     `json:"prompt,omitempty"`
-	Draw       *DrawPrompt `json:"draw,omitempty"`
-	HandDesc   string      `json:"handDesc,omitempty"`
-	XP         int64       `json:"xp"`
-	HandsWon   int         `json:"handsWon"`
-	NextLevel  int         `json:"nextLevelIn"`
-	Result     *Result     `json:"result,omitempty"`
-	Submitted  bool        `json:"submitted"`
+	ID         string     `json:"id"`
+	Config     Config     `json:"config"`
+	Variant    Variant    `json:"variant"`
+	Difficulty Difficulty `json:"difficulty"`
+	Hand       int        `json:"hand"`
+	Level      int        `json:"level"`
+	SB         int64      `json:"sb"`
+	BB         int64      `json:"bb"`
+	Ante       int64      `json:"ante"`
+	Dealer     int        `json:"dealer"`
+	Phase      string     `json:"phase"`
+	Street     string     `json:"street"`
+	// StreetIndex numbers the streets of the variant from 0, for the client
+	// to name them in the player's language (Street is the English name).
+	StreetIndex int         `json:"streetIndex"`
+	Board       []string    `json:"board"`
+	Pot         int64       `json:"pot"`
+	Seats       []SeatView  `json:"seats"`
+	ToAct       int         `json:"toAct"`
+	Prompt      *Prompt     `json:"prompt,omitempty"`
+	Draw        *DrawPrompt `json:"draw,omitempty"`
+	HandDesc    string      `json:"handDesc,omitempty"`
+	HandCode    []int       `json:"handCode,omitempty"` // HandDesc as a HandValue.Code
+	XP          int64       `json:"xp"`
+	HandsWon    int         `json:"handsWon"`
+	NextLevel   int         `json:"nextLevelIn"`
+	Result      *Result     `json:"result,omitempty"`
+	Submitted   bool        `json:"submitted"`
 }
 
 // View returns the human's view of the game.
@@ -76,6 +80,7 @@ func (g *Game) View() View {
 		XP: g.SessionXP, HandsWon: g.HandsWon, NextLevel: g.handsToNextLevel(), Result: g.Result, Submitted: g.Submitted}
 	if g.Phase != "idle" {
 		v.Street = g.streetName()
+		v.StreetIndex = g.Street
 	}
 	v.Board = cardStrings(g.Board)
 	for _, s := range g.Seats {
@@ -108,6 +113,7 @@ func (g *Game) View() View {
 		}
 		if val > 0 {
 			v.HandDesc = val.Describe(g.V.ShortDeck)
+			v.HandCode = val.Code(g.V.ShortDeck)
 		}
 	}
 	return v

@@ -1,6 +1,8 @@
 // Small DOM helpers shared by all screens. No framework: elements are
 // built with h() and screens replace the contents of #app.
 
+import { lang, t, int } from './i18n.js';
+
 /**
  * Create an element. props: class, text, html (trusted strings only),
  * on<Event> handlers, dataset via data-*, attributes otherwise.
@@ -29,14 +31,23 @@ export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
 
-/** Format chips: 1234567 -> "1,234,567"; compact=true -> "1.2M". */
+/**
+ * Format chips in the current language: 1234567 -> "1,234,567" (en) or
+ * "1 234 567" with narrow no-break spaces (sv); compact=true -> "1.2M" / "1,2 mn".
+ */
 export function chips(n, compact = false) {
   n = Math.round(Number(n) || 0);
+  const sv = lang() === 'sv';
   if (compact && Math.abs(n) >= 100000) {
-    const units = [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
-    for (const [v, s] of units) if (Math.abs(n) >= v) return (n / v).toFixed(n % v === 0 ? 0 : 1).replace(/\.0$/, '') + s;
+    const units = sv ? [[1e9, '\u202Fmd'], [1e6, '\u202Fmn'], [1e3, '\u202Fk']] : [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+    for (const [v, s] of units) {
+      if (Math.abs(n) >= v) {
+        const x = (n / v).toFixed(n % v === 0 ? 0 : 1).replace(/\.0$/, '');
+        return (sv ? x.replace('.', ',') : x) + s;
+      }
+    }
   }
-  return n.toLocaleString('en-US');
+  return int(n);
 }
 
 export function escapeHTML(s) {
@@ -73,7 +84,7 @@ export function modal(opts) {
   };
   const actions = (opts.actions || []).map((a) =>
     h('button', { class: `btn ${a.primary ? 'btn-primary' : ''} ${a.className || ''}`, onClick: () => { a.onClick ? a.onClick(close) : close(); } }, a.label));
-  const box = h('div', { class: `modal ${opts.className || ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title || 'Dialog' },
+  const box = h('div', { class: `modal ${opts.className || ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title || t('common.dialog') },
     opts.title ? h('h2', { class: 'modal-title' }, opts.title) : null,
     h('div', { class: 'modal-body' }, opts.body || null),
     actions.length ? h('div', { class: 'modal-actions' }, actions) : null);

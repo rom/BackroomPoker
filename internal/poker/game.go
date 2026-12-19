@@ -127,8 +127,10 @@ type Result struct {
 	HandsWon   int    `json:"handsWon"`
 	BiggestPot int64  `json:"biggestPot"`
 	BestHand   string `json:"bestHand"`
-	XP         int64  `json:"xp"`
-	Score      int64  `json:"score"`
+	// BestHandCode is BestHand in language-neutral form (see HandValue.Code).
+	BestHandCode []int `json:"bestHandCode,omitempty"`
+	XP           int64 `json:"xp"`
+	Score        int64 `json:"score"`
 }
 
 // Game is one table: the human (seat 0) against computer players.
@@ -351,7 +353,7 @@ func (g *Game) startHand() {
 				ch := g.pickCharacter(used)
 				s.Char, s.Name, s.Stack, s.Out = ch, ch.Name, g.Cfg.StartingStack, false
 				g.emit("seatChange", "seat", s.Index, "name", s.Name, "char", ch.ID, "bio", ch.Bio, "style", ch.Style, "stack", s.Stack)
-				g.emit("say", "seat", s.Index, "text", g.quip(s, "join"))
+				g.say(s, "join")
 			}
 		}
 	}
@@ -361,7 +363,7 @@ func (g *Game) startHand() {
 		g.Level++
 		g.SB, g.BB, g.Ante = blindsFor(g.Cfg, g.Level)
 		g.emit("levelUp", "level", g.Level, "sb", g.SB, "bb", g.BB, "ante", g.Ante)
-		g.addXP(int64(20*(g.Level-1)), fmt.Sprintf("Survived to blind level %d", g.Level))
+		g.addXP(int64(20*(g.Level-1)), "levelSurvived", fmt.Sprintf("Survived to blind level %d", g.Level), "level", g.Level)
 	}
 
 	for _, s := range g.Seats {
@@ -441,7 +443,7 @@ func (g *Game) startHand() {
 		s.CanRaise = true
 	}
 	g.ToAct = g.next(bbSeat, canAct)
-	g.emit("street", "street", g.streetName())
+	g.emit("street", "street", g.streetName(), "index", g.Street)
 }
 
 func blindsFor(c Config, level int) (sb, bb, ante int64) {
@@ -632,7 +634,7 @@ func (g *Game) startBetting() {
 		}
 	}
 	g.ToAct = first
-	g.emit("street", "street", g.streetName())
+	g.emit("street", "street", g.streetName(), "index", g.Street)
 }
 
 // run advances computer players until the human must act or the hand ends.
@@ -883,9 +885,7 @@ func (g *Game) apply(i int, a Action) error {
 		}
 	}
 	if !s.Human && kind != "fold" && kind != "check" && g.rng.Float64() < 0.06 {
-		if q := g.quip(s, a.Kind); q != "" {
-			g.emit("say", "seat", i, "text", q)
-		}
+		g.say(s, a.Kind)
 	}
 	if !g.roundComplete() && g.count(inHand) > 1 {
 		g.ToAct = g.nextToAct(i)
@@ -969,7 +969,7 @@ func (g *Game) endRound() {
 			g.Board = append(g.Board, c)
 			cs = append(cs, c.String())
 		}
-		g.emit("board", "cards", cs, "street", g.streetName())
+		g.emit("board", "cards", cs, "street", g.streetName(), "index", g.Street)
 		g.startBettingOrRunout()
 	case "stud":
 		g.dealStud(g.Street)
@@ -1009,7 +1009,7 @@ func (g *Game) startBettingOrRunout() {
 			s.Acted = true
 		}
 		g.ToAct = -1
-		g.emit("street", "street", g.streetName())
+		g.emit("street", "street", g.streetName(), "index", g.Street)
 		return // run() sees a complete round and moves on
 	}
 	g.startBetting()
@@ -1075,11 +1075,12 @@ func (g *Game) awardUncontested() {
 	amt := g.Pot
 	w.Stack += amt
 	g.Pot = 0
-	g.emit("win", "pot", 0, "potName", "Pot", "amount", amt, "winners", []Event{{"seat": w.Index, "amount": amt}}, "showdown", false)
+	g.emit("win", "pot", 0, "potName", "Pot", "potIndex", 0, "potCount", 1, "amount", amt,
+		"winners", []Event{{"seat": w.Index, "amount": amt}}, "showdown", false)
 	if w.Human {
 		g.humanWon(amt, false, 0)
 	} else if g.rng.Float64() < 0.25 {
-		g.emit("say", "seat", w.Index, "text", g.quip(w, "steal"))
+		g.say(w, "steal")
 	}
 	g.endHand()
 }
@@ -1155,7 +1156,7 @@ func (g *Game) showdown() {
 		v, best := g.value(s)
 		vals[i] = v
 		s.Shown = true
-		hs = append(hs, Event{"seat": i, "cards": g.seatCards(s), "desc": v.Describe(g.V.ShortDeck), "best": cardStrings(best)})
+		hs = append(hs, Event{"seat": i, "cards": g.seatCards(s), "desc": v.Describe(g.V.ShortDeck), "hand": v.Code(g.V.ShortDeck), "best": cardStrings(best)})
 	}
 	g.emit("showdown", "hands", hs)
 
@@ -1201,7 +1202,8 @@ func (g *Game) showdown() {
 		}
 		_, bc := g.value(g.Seats[winners[0]])
 		g.emit("win", "pot", pi, "potName", name, "amount", p.amount, "winners", ws, "showdown", len(p.eligible) > 1,
-			"desc", best.Describe(g.V.ShortDeck), "best", cardStrings(bc), "split", len(winners) > 1)
+			"desc", best.Describe(g.V.ShortDeck), "hand", best.Code(g.V.ShortDeck), "best", cardStrings(bc), "split", len(winners) > 1,
+			"potIndex", pi, "potCount", len(pots))
 	}
 	g.Pot = 0
 	if humanWon > 0 {
@@ -1210,7 +1212,7 @@ func (g *Game) showdown() {
 		// the human lost at showdown: maybe a gloat
 		for _, s := range g.Seats[1:] {
 			if s.inHand() && g.rng.Float64() < 0.35 {
-				g.emit("say", "seat", s.Index, "text", g.quip(s, "win"))
+				g.say(s, "win")
 				break
 			}
 		}
@@ -1236,21 +1238,23 @@ func (g *Game) humanWon(amt int64, showdown bool, v HandValue) {
 		g.bestDesc = v.Describe(g.V.ShortDeck)
 	}
 	xp := 10 + min(50, amt/max(1, g.BB))
-	reason := "Won the hand"
+	key, reason := "handWon", "Won the hand"
 	if showdown {
 		xp += 5
-		reason = "Won at showdown"
+		key, reason = "showdownWon", "Won at showdown"
 	}
-	g.addXP(xp, reason)
+	g.addXP(xp, key, reason)
 }
 
-func (g *Game) addXP(base int64, reason string) {
+// addXP credits the human with XP. key and params let the client word the
+// reason in the player's language; reason is the English fallback.
+func (g *Game) addXP(base int64, key, reason string, params ...any) {
 	xp := int64(float64(base)*g.Diff.Mult + 0.5)
 	if xp <= 0 {
 		return
 	}
 	g.SessionXP += xp
-	g.emit("xp", "amount", xp, "total", g.SessionXP, "reason", reason)
+	g.emit("xp", append([]any{"amount", xp, "total", g.SessionXP, "reason", reason, "key", key}, params...)...)
 }
 
 func (g *Game) endHand() {
@@ -1273,7 +1277,7 @@ func (g *Game) endHand() {
 		}
 		g.emit("bust", "seat", s.Index, "place", place)
 		if !s.Human && g.human().Stack > 0 && g.human().Committed > 0 && !g.human().Folded {
-			g.addXP(30, "Knocked out "+s.Name)
+			g.addXP(30, "knockout", "Knocked out "+s.Name, "name", s.Name)
 		}
 	}
 	stacks := make([]int64, g.n())
@@ -1299,19 +1303,22 @@ func (g *Game) finish(outcome string, place int, stack int64) {
 	opp := int64(g.Cfg.Opponents)
 	r := &Result{Outcome: outcome, Place: place, Players: g.n(), FinalStack: stack, Hands: g.Hand, HandsWon: g.HandsWon,
 		BiggestPot: g.BiggestPot, BestHand: g.bestDesc}
+	if g.bestDesc != "" {
+		r.BestHandCode = g.BestHand.Code(g.V.ShortDeck)
+	}
 	r.Profit = stack - g.Cfg.StartingStack
 	switch outcome {
 	case "won":
 		r.Title = "Tournament champion!"
-		g.addXP(300+50*opp, "Won the tournament")
+		g.addXP(300+50*opp, "tournamentWon", "Won the tournament")
 	case "busted":
 		if g.Cfg.Mode == "tournament" {
 			r.Title = fmt.Sprintf("Busted out in %s place", ordinal(place))
 			switch {
 			case place == 2 && opp >= 2:
-				g.addXP(100+25*opp, "Finished 2nd")
+				g.addXP(100+25*opp, "finished2", "Finished 2nd")
 			case place == 3 && opp >= 3:
-				g.addXP(50, "Finished 3rd")
+				g.addXP(50, "finished3", "Finished 3rd")
 			}
 		} else {
 			r.Title = "Busted"
@@ -1319,7 +1326,7 @@ func (g *Game) finish(outcome string, place int, stack int64) {
 	case "cashout":
 		if r.Profit > 0 {
 			r.Title = fmt.Sprintf("Cashed out %d chips ahead", r.Profit)
-			g.addXP(2*r.Profit/max(1, g.Cfg.BigBlind), "Cash-out profit")
+			g.addXP(2*r.Profit/max(1, g.Cfg.BigBlind), "cashProfit", "Cash-out profit")
 		} else {
 			r.Title = "Cashed out"
 		}

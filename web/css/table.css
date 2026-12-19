@@ -71,8 +71,8 @@
 /* labels sit in the card's visible left strip so neighbours never cover them */
 .card.mine.selected::after, .card.mine.down::after { position: absolute; left: 5%; bottom: 5%; padding: .15em .4em; border-radius: .35em;
   font-size: calc(var(--w) * .1); font-weight: 800; letter-spacing: .06em; white-space: nowrap; pointer-events: none; }
-.card.mine.selected::after { content: "SWAP"; background: var(--accent); color: #1a1206; box-shadow: 0 1px 4px #0008; }
-.card.mine.down::after { content: "HIDDEN"; background: #000b; color: #fff; }
+.card.mine.selected::after { content: var(--t-swap, "SWAP"); background: var(--accent); color: #1a1206; box-shadow: 0 1px 4px #0008; }
+.card.mine.down::after { content: var(--t-hidden, "HIDDEN"); background: #000b; color: #fff; }
 .card.mine.down .card-face { filter: brightness(.9) saturate(.85); }
 
 .shoe { width: var(--w); aspect-ratio: 250 / 350; z-index: 3; filter: drop-shadow(0 6px 10px #000a); }
