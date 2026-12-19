@@ -79,8 +79,9 @@ exact values.
 - **Input validation.** Every value from the client is checked against an
   allow-list or a range before use: player names (length, printable
   characters, no bidi or control characters), venue, variant, difficulty,
-  bet amounts (legal for the current state of the hand), key bindings and
-  colours. Unknown JSON fields are rejected. Names are always inserted as
+  bet amounts (legal for the current state of the hand) and draw choices.
+  Key bindings, colours and card designs never reach the server: they live
+  in the browser's `localStorage`. Unknown JSON fields are rejected. Names are always inserted as
   text, never as HTML.
 - **Atomic writes.** `scores.json` and `profiles.json` are written to a
   temporary file in the same directory (mode 0600), flushed with `fsync` and
