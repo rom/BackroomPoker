@@ -75,7 +75,7 @@ export default {
   'structure.potlimit.desc': 'Satsa eller höj som mest lika mycket som det ligger i potten.',
   'structure.fixed.name': 'Fixed Limit',
   'structure.fixed.desc': 'Satsningar och höjningar har fast storlek (liten insats tidigt, stor insats sent), högst fyra per runda.',
-  'mode.tournament.name': 'Sit & Go-turnering',
+  'mode.tournament.name': 'Turnering',
   'mode.tournament.desc': 'Alla börjar med lika stor stack, mörkarna höjs med några givars mellanrum och den som står kvar sist vinner.',
   'mode.cash.name': 'Cashgame',
   'mode.cash.desc': 'Fasta mörkar. Utslagna motståndare ersätts av nya. Lös in markerna när du vill och ta hem vinsten.',

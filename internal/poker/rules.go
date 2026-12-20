@@ -48,7 +48,7 @@ var Structures = []Choice{
 
 // Modes are the game modes.
 var Modes = []Choice{
-	{"tournament", "Sit & Go Tournament", "Everyone starts with the same stack, the blinds rise every few hands, the last player standing wins."},
+	{"tournament", "Tournament", "Everyone starts with the same stack, the blinds rise every few hands, the last player standing wins."},
 	{"cash", "Cash Game", "Fixed blinds. Busted opponents are replaced. Cash out whenever you like to bank your winnings."},
 }
 

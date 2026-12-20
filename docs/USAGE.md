@@ -346,8 +346,13 @@ Settings are stored in your browser.
 
 The game speaks **English** and **Swedish** (svenska).
 
-1. A `?lang=sv` or `?lang=en` in the address wins over everything else.
-2. Otherwise the choice in **Settings → Look → Language** applies.
+To switch, click a **flag** at the top left of the title screen, or use
+**Settings → Language**, the row at the top of Settings, which also offers
+*Automatic*. Which language is used:
+
+1. A `?lang=sv` or `?lang=en` in the address applies until you pick a
+   language yourself.
+2. Otherwise your choice of flag or Settings → Language applies.
 3. The default for that setting, *Automatic*, uses the server's
    `-language` option.
 4. If the server's option is also `auto`, the browser's language decides:

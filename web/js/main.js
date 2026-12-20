@@ -10,7 +10,8 @@ import { AudioEngine } from './audio.js';
 import { FRONTS, BACKS, cardURL, backURL } from './cards.js';
 import { avatarURL } from './avatars.js';
 import { Table, levelOf, levelXP, titleOf } from './table.js';
-import { t, setLang, setOperatorDefault, onLangChange, LANGS, itemText, difficultyName, resultTitle, handName, num, locale } from './i18n.js';
+import { flagURL } from './flags.js';
+import { t, lang, setLang, setOperatorDefault, onLangChange, LANGS, itemText, difficultyName, resultTitle, handName, num, locale } from './i18n.js';
 
 const app = document.getElementById('app');
 const GAME_KEY = 'backroompoker.game';
@@ -174,6 +175,25 @@ function profileChip() {
       h('div', { class: 'xp-bar' }, fill)));
 }
 
+/** Flag buttons that switch the language in one click (title screen). */
+function langFlags() {
+  const cur = lang();
+  return h('div', { class: 'lang-flags', role: 'radiogroup', 'aria-label': t('look.language') },
+    LANGS.map((l) => h('button', {
+      class: `lang-flag ${l.id === cur ? 'on' : ''}`, role: 'radio', 'aria-checked': l.id === cur ? 'true' : 'false',
+      'aria-label': l.name, title: l.name, lang: l.id,
+      onClick: () => { if (l.id !== lang()) { click(); settings.set({ lang: l.id }); } },
+    }, h('img', { src: flagURL(l.id), alt: '' }))));
+}
+
+/** The language row of Settings: automatic, or a flag with the language's name. */
+function langSetting() {
+  const s = settings.get();
+  return segmented([{ value: 'auto', label: t('look.langAuto') },
+    ...LANGS.map((l) => ({ value: l.id, label: [h('img', { class: 'seg-flag', src: flagURL(l.id), alt: '' }), l.name] }))],
+  s.lang || 'auto', (v) => { click(); settings.set({ lang: v }); }, 'seg-lang');
+}
+
 function showTitle() {
   music('menu');
   const s = settings.get();
@@ -194,7 +214,7 @@ function showTitle() {
       return img;
     }));
   const el = h('div', { class: 'title' },
-    h('div', { class: 'title-top' }, profileChip()),
+    h('div', { class: 'title-top' }, langFlags(), profileChip()),
     h('div', { class: 'title-hero' },
       fan,
       h('h1', { class: 'logo' }, h('span', { class: 'logo-a' }, 'Backroom'), h('span', { class: 'logo-b' }, 'Poker')),
@@ -536,7 +556,9 @@ function showSettings(fromGame = false, startTab = 'controls', reopen = null) {
     h('header', { class: 'screen-head' },
       h('button', { class: 'btn btn-ghost back', onClick: back }, fromGame ? t('common.backToTable') : t('common.back')),
       h('h2', {}, t('settings.title'))),
-    h('div', { class: 'card-panel wide' }, seg, tabsEl));
+    h('div', { class: 'card-panel wide' },
+      h('div', { class: 'settings-lang' }, h('h4', {}, t('look.language')), langSetting()),
+      seg, tabsEl));
   // keep the running game alive while settings are shown
   if (fromGame && screen) { screen.destroy = null; }
   show('settings', el, { handle: menuHandler(back), relang: () => showSettings(fromGame, tab, prevTable) });
@@ -634,10 +656,7 @@ function settingsLook(rerender) {
     if (f.id === 'custom') b.style.background = s.feltCustom;
     return b;
   }), s.felt === 'custom' ? h('input', { type: 'color', value: s.feltCustom, onInput: (e) => settings.set({ feltCustom: e.target.value }) }) : null);
-  const langs = segmented([{ value: 'auto', label: t('look.langAuto') }, ...LANGS.map((l) => ({ value: l.id, label: l.name }))],
-    s.lang || 'auto', (v) => { click(); settings.set({ lang: v }); }, 'seg-lang');
   return h('div', { class: 'look-settings' },
-    h('h4', {}, t('look.language')), langs,
     h('h4', {}, t('look.theme')), themes,
     h('h4', {}, t('look.felt')), felts,
     h('h4', {}, t('look.animation')),
