@@ -143,7 +143,18 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 .25rem
 
 /* --- title ------------------------------------------------------------------------------- */
 .title { align-items: center; justify-content: space-between; padding: 1.2rem 1.5rem 1rem; text-align: center; overflow: auto; }
-.title-top { align-self: stretch; display: flex; justify-content: flex-end; min-height: 3rem; }
+.title-top { align-self: stretch; display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 3rem; }
+.lang-flags { display: flex; gap: .55rem; }
+.lang-flag { width: 3.1rem; height: 2.1rem; padding: 0; border-radius: .45rem; overflow: hidden; cursor: pointer;
+  border: 2px solid transparent; background: none; opacity: .55; filter: saturate(.7);
+  box-shadow: 0 3px 10px #0008; transition: opacity .15s, transform .15s, border-color .15s, filter .15s; }
+.lang-flag img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lang-flag:hover, .lang-flag:focus-visible { opacity: .9; transform: translateY(-2px); }
+.lang-flag.on { opacity: 1; filter: none; border-color: var(--accent); box-shadow: 0 0 0 2px #0008, 0 0 14px var(--accent-glow); }
+.settings-lang { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.settings-lang h4 { margin: 0; }
+.settings-lang .seg { flex: 1; min-width: 16rem; }
+.seg-flag { width: 1.6em; height: 1.05em; object-fit: cover; border-radius: .2em; vertical-align: -.15em; margin-right: .5em; box-shadow: 0 1px 3px #0008; }
 .title-hero { display: flex; flex-direction: column; align-items: center; margin-top: auto; }
 .title-fan { position: relative; height: 8.5rem; width: 16rem; margin-bottom: -.5rem; }
 .title-fan img { position: absolute; left: 50%; bottom: 0; width: 5.2rem; border-radius: .45rem; box-shadow: 0 .6rem 1.6rem #000b;
@@ -293,3 +304,4 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 .25rem
   .title-menu { margin-top: 1rem; display: grid; grid-template-columns: 1fr 1fr; width: min(40rem, 100%); }
   .logo { font-size: 3.2rem; }
 }
+.seg-lang .seg-btn { flex-direction: row; align-items: center; justify-content: center; }

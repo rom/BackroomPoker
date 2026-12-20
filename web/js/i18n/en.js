@@ -74,7 +74,7 @@ export default {
   'structure.potlimit.desc': 'Bet or raise at most the size of the pot.',
   'structure.fixed.name': 'Fixed Limit',
   'structure.fixed.desc': 'Bets and raises are a fixed size (small bet early, big bet late), at most four per round.',
-  'mode.tournament.name': 'Sit & Go Tournament',
+  'mode.tournament.name': 'Tournament',
   'mode.tournament.desc': 'Everyone starts with the same stack, the blinds rise every few hands, the last player standing wins.',
   'mode.cash.name': 'Cash Game',
   'mode.cash.desc': 'Fixed blinds. Busted opponents are replaced. Cash out whenever you like to bank your winnings.',
