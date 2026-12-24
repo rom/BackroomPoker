@@ -144,13 +144,13 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 .25rem
 /* --- title ------------------------------------------------------------------------------- */
 .title { align-items: center; justify-content: space-between; padding: 1.2rem 1.5rem 1rem; text-align: center; overflow: auto; }
 .title-top { align-self: stretch; display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 3rem; }
-.lang-flags { display: flex; gap: .55rem; }
-.lang-flag { width: 3.1rem; height: 2.1rem; padding: 0; border-radius: .45rem; overflow: hidden; cursor: pointer;
-  border: 2px solid transparent; background: none; opacity: .55; filter: saturate(.7);
-  box-shadow: 0 3px 10px #0008; transition: opacity .15s, transform .15s, border-color .15s, filter .15s; }
-.lang-flag img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.lang-flag:hover, .lang-flag:focus-visible { opacity: .9; transform: translateY(-2px); }
-.lang-flag.on { opacity: 1; filter: none; border-color: var(--accent); box-shadow: 0 0 0 2px #0008, 0 0 14px var(--accent-glow); }
+/* language flags: the outermost thing in the top right corner */
+.lang-flags { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); z-index: 55; display: flex; gap: 6px; }
+.lang-flag { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; background: none; opacity: .55; cursor: pointer; }
+.lang-flag img { display: block; width: 28px; height: 20px; object-fit: cover; border-radius: 3px; }
+.lang-flag:hover, .lang-flag:focus-visible, .lang-flag[aria-checked="true"] { opacity: 1; }
+.lang-flag[aria-checked="true"] img { outline: 2px solid var(--accent); }
+.title-top, .screen-head { padding-right: calc(86px - 1rem + env(safe-area-inset-right)); }
 .settings-lang { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
 .settings-lang h4 { margin: 0; }
 .settings-lang .seg { flex: 1; min-width: 16rem; }

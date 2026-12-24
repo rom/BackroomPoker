@@ -90,7 +90,7 @@ lines, and unknown keys are rejected so typos do not go unnoticed.
 | `frameAncestors` | `-frame-ancestors` | `'self'` | origins allowed to frame the game |
 | `exitUrl` | `-exit-url` | | target of an *Exit* button when not inside the arcade (empty = no button) |
 | `title` | `-title` | `BackroomPoker` | browser tab title |
-| `language` | `-language` | `auto` | language of the game: `auto` (the browser's language), `en` or `sv`; each player can still change it in Settings |
+| `language` | `-language` | `auto` | language for browsers that prefer neither English nor Swedish: `auto` (English), `en` or `sv`; each player can still change it |
 | `logLevel` | `-log-level` | `info` | `debug`, `info`, `warn`, `error` |
 | `logFormat` | `-log-format` | `text` | `text` or `json` |
 
@@ -346,17 +346,18 @@ Settings are stored in your browser.
 
 The game speaks **English** and **Swedish** (svenska).
 
-To switch, click a **flag** at the top left of the title screen, or use
+To switch, click a **flag** in the top right corner (on a phone it is hidden while
+you play: open the menu), or use
 **Settings → Language**, the row at the top of Settings, which also offers
 *Automatic*. Which language is used:
 
 1. A `?lang=sv` or `?lang=en` in the address applies until you pick a
    language yourself.
 2. Otherwise your choice of flag or Settings → Language applies.
-3. The default for that setting, *Automatic*, uses the server's
-   `-language` option.
-4. If the server's option is also `auto`, the browser's language decides:
-   Swedish for `sv`, else English.
+3. The default for that setting, *Automatic*, uses the
+   browser's language: Swedish for `sv`, English for `en`.
+4. For any other browser language, the server's `-language` option decides,
+   and English if that is `auto`.
 
 Switching takes effect at once, also in the middle of a game. Top 10
 entries are shown in the reader's language, whatever language they were
