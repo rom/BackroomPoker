@@ -95,7 +95,7 @@ export function modal(opts) {
     const f = box.querySelector('[autofocus]') || box.querySelector('.btn-primary') || box.querySelector('button, input, select, [tabindex]');
     if (f) f.focus({ preventScroll: true });
   });
-  const api = { el: box, close, dismissable: opts.dismissable !== false };
+  const api = { el: box, close, relang: opts.relang, dismissable: opts.dismissable !== false };
   modalStack.push(api);
   return api;
 }

@@ -1,6 +1,6 @@
 // BackroomPoker: application shell and screens.
 
-import { h, $, $$, toast, modal, navigate, segmented, slider, toggle, chips, escapeHTML } from './ui.js';
+import { h, $, $$, toast, modal, topModal, navigate, segmented, slider, toggle, chips, escapeHTML } from './ui.js';
 import { api } from './api.js';
 import * as settings from './settings.js';
 import * as input from './input.js';
@@ -28,6 +28,7 @@ async function boot() {
   setLang(settings.get().lang);
   const bootSub = $('#boot .boot-sub');
   if (bootSub) bootSub.textContent = t('app.loading');
+  mountFlags();
   applyLook();
   settings.onChange((s, patch) => {
     if ('lang' in patch) setLang(s.lang, true);
@@ -58,7 +59,11 @@ async function boot() {
   setScene((s.lastGame && s.lastGame.venue) || info.defaults.venue);
   input.setHandler((a, e) => (screen && screen.handle ? screen.handle(a, e) : false));
   // a new language re-renders the screen in place (a game in progress is kept)
-  onLangChange(() => { if (screen && screen.relang) screen.relang(); });
+  onLangChange(() => {
+    const m = topModal();
+    if (screen && screen.relang) screen.relang();
+    if (m && m.relang) { m.close(); m.relang(); }
+  });
   // global keys
   window.addEventListener('keydown', (e) => {
     const acts = settings.keyMap().get(e.code) || [];
@@ -175,15 +180,21 @@ function profileChip() {
       h('div', { class: 'xp-bar' }, fill)));
 }
 
-/** Flag buttons that switch the language in one click (title screen). */
-function langFlags() {
-  const cur = lang();
-  return h('div', { class: 'lang-flags', role: 'radiogroup', 'aria-label': t('look.language') },
+/** The language switch: flags in the top right corner, on top of every screen. */
+function mountFlags() {
+  const box = h('div', { class: 'lang-flags', role: 'radiogroup', 'aria-label': 'Language · Språk' },
     LANGS.map((l) => h('button', {
-      class: `lang-flag ${l.id === cur ? 'on' : ''}`, role: 'radio', 'aria-checked': l.id === cur ? 'true' : 'false',
-      'aria-label': l.name, title: l.name, lang: l.id,
-      onClick: () => { if (l.id !== lang()) { click(); settings.set({ lang: l.id }); } },
+      class: 'lang-flag', type: 'button', role: 'radio', 'aria-label': l.name, title: l.name, lang: l.id,
+      onClick: () => { click(); settings.set({ lang: l.id }); },
     }, h('img', { src: flagURL(l.id), alt: '' }))));
+  // the game must not see these presses, nor lose the focus to them
+  for (const type of ['pointerdown', 'mousedown', 'keydown', 'keyup']) {
+    box.addEventListener(type, (e) => { e.stopPropagation(); if (type === 'mousedown') e.preventDefault(); });
+  }
+  const mark = () => { for (const b of box.children) b.setAttribute('aria-checked', String(b.lang === lang())); };
+  onLangChange(mark);
+  mark();
+  document.body.append(box);
 }
 
 /** The language row of Settings: automatic, or a flag with the language's name. */
@@ -214,7 +225,7 @@ function showTitle() {
       return img;
     }));
   const el = h('div', { class: 'title' },
-    h('div', { class: 'title-top' }, langFlags(), profileChip()),
+    h('div', { class: 'title-top' }, profileChip()),
     h('div', { class: 'title-hero' },
       fan,
       h('h1', { class: 'logo' }, h('span', { class: 'logo-a' }, 'Backroom'), h('span', { class: 'logo-b' }, 'Poker')),
@@ -423,7 +434,7 @@ function startTable(r, fresh = false) {
       h('div', { class: 'pause-stats' },
         stat(t('pause.hand'), state.hand), stat(t('pause.chips'), chips(state.seats[0].stack)), stat(t('pause.handsWon'), state.handsWon), stat(t('pause.xp'), chips(state.xp))));
     menuOpen = modal({
-      title: t('pause.title'), body, className: 'modal-pause',
+      title: t('pause.title'), body, className: 'modal-pause', relang: openMenu,
       onClose: () => { menuOpen = null; },
       actions: [
         { label: t('pause.resume'), primary: true },
@@ -443,17 +454,18 @@ function startTable(r, fresh = false) {
   const leave = () => {
     const cash = state.config.mode === 'cash';
     modal({
-      title: cash ? t('leave.cashTitle') : t('leave.tourTitle'),
+      title: cash ? t('leave.cashTitle') : t('leave.tourTitle'), relang: leave,
       body: h('p', {}, cash ? t('leave.cashBody', { amount: chips(state.seats[0].stack) }) : t('leave.tourBody')),
       actions: [{ label: t('leave.stay') }, { label: cash ? t('leave.cashOut') : t('leave.leave'), primary: true, onClick: (close) => { close(); run(() => api.quit(state.id)); } }],
     });
   };
 
-  const gameOver = async (st) => {
+  let submission = null;
+  const gameOver = async (st, again = false) => {
     sessionStorage.removeItem(GAME_KEY);
     const r = st.result;
     const won = r.outcome === 'won' || (r.outcome === 'cashout' && r.profit > 0);
-    if (audio) audio.sfx(won ? 'bigwin' : 'lose');
+    if (audio && !again) audio.sfx(won ? 'bigwin' : 'lose');
     const rankLine = h('p', { class: 'rank-line' }, t('over.submitting'));
     const best = handName(r.bestHandCode, r.bestHand);
     const body = h('div', { class: 'gameover' },
@@ -466,7 +478,7 @@ function startTable(r, fresh = false) {
         best ? stat(t('over.bestHand'), best) : null, stat(t('over.xp'), chips(r.xp))),
       rankLine);
     modal({
-      title: r.outcome === 'won' ? t('over.champion') : t('over.title'), body, dismissable: false, className: 'modal-gameover',
+      title: r.outcome === 'won' ? t('over.champion') : t('over.title'), body, dismissable: false, className: 'modal-gameover', relang: () => gameOver(st, true),
       actions: [
         { label: t('over.again'), primary: true, onClick: (close) => { close(); startGame(settings.get().lastGame || state.config); } },
         { label: t('over.top10'), onClick: (close) => { close(); showScores(st.config.difficulty); } },
@@ -476,12 +488,13 @@ function startTable(r, fresh = false) {
     });
     if (!st.submitted) {
       try {
-        const sub = await api.submit(st.id, st.config.name, r.score);
+        submission = submission || api.submit(st.id, st.config.name, r.score); // once, also when the language changes
+        const sub = await submission;
         player = sub.player;
         rankLine.textContent = sub.rank > 0
           ? t('over.rank', { rank: sub.rank, difficulty: diffName(st.config.difficulty) }) + (sub.overallRank ? t('over.rankOverall', { rank: sub.overallRank }) : '') + t('over.rankEnd')
           : t('over.notRanked');
-        if (sub.rank > 0 && sub.rank <= 10) { rankLine.classList.add('good'); if (audio) audio.sfx('levelup'); }
+        if (sub.rank > 0 && sub.rank <= 10) { rankLine.classList.add('good'); if (audio && !again) audio.sfx('levelup'); }
       } catch (e) { rankLine.textContent = e.message; }
     } else rankLine.textContent = '';
   };
@@ -717,7 +730,7 @@ function showHelp(overlay = false) {
     h('p', {}, t('help.xp')));
   const body = h('div', { class: 'help' }, h('h4', {}, t('help.rankings')), rank, h('h4', {}, t('help.games')), variants, h('h4', {}, t('help.playing')), howto);
   if (overlay) {
-    modal({ title: t('help.title'), body, className: 'modal-help', actions: [{ label: t('help.gotIt'), primary: true }] });
+    modal({ title: t('help.title'), body, className: 'modal-help', relang: () => showHelp(true), actions: [{ label: t('help.gotIt'), primary: true }] });
     return;
   }
   const el = h('div', { class: 'panel-screen help-screen' },

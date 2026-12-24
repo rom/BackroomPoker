@@ -16,7 +16,7 @@ const check = params.has('i18ncheck');
 
 let cur = 'en';
 let pref = 'auto'; // the player's setting: auto | en | sv
-let operator = 'auto'; // the server's default (/api/info language)
+let operator = 'auto'; // the server's default (/api/info language), for browsers with neither
 let urlWins = !!urlLang; // ?lang= holds until the player picks a language
 const listeners = new Set();
 
@@ -29,12 +29,11 @@ export function locale() { return cur === 'sv' ? 'sv-SE' : 'en-US'; }
 function resolve() {
   if (urlWins) return urlLang;
   if (DICTS[pref]) return pref;
-  if (DICTS[operator]) return operator;
   for (const l of navigator.languages || [navigator.language || '']) {
     if (/^sv\b/i.test(l)) return 'sv';
     if (/^en\b/i.test(l)) return 'en';
   }
-  return 'en';
+  return DICTS[operator] ? operator : 'en';
 }
 
 function apply() {

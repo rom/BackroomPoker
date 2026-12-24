@@ -36,8 +36,8 @@ play, from a Las Vegas casino to the backroom behind a restaurant kitchen.
   There is a **Top 10** for every difficulty.
 - **Your own deck:** 6 card face designs (classic, four-colour, jumbo index,
   art deco and more), 10 card backs, or upload a picture of your own.
-- **English and Swedish:** switch at any time with the flags on the title
-  screen or in Settings, or let the game follow the browser's language.
+- **English and Swedish:** switch at any time with the flags in the top
+  right corner or in Settings, or let the game follow the browser's language.
 - **Settings:** rebind every key, pick UI themes and felt colours, set the
   animation speed, reduced motion, volumes, hand hints and automatic dealing.
 - **Everything generated:** cards, characters, chips, venues, music and sound

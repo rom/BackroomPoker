@@ -39,7 +39,7 @@ type Config struct {
 	FrameAncestors string `json:"frameAncestors" help:"space separated origins allowed to frame the game (CSP frame-ancestors), e.g. the arcade launcher"`
 	ExitURL        string `json:"exitUrl" help:"where the Exit button goes when the game is not running inside the arcade launcher (empty = hide)"`
 	Title          string `json:"title" help:"name shown in the browser title"`
-	Language       string `json:"language" help:"language of the game: auto (from the browser), en or sv; players can change it in Settings"`
+	Language       string `json:"language" help:"language for browsers that prefer neither English nor Swedish: auto (English), en or sv; players can change it"`
 
 	LogLevel  string `json:"logLevel" help:"debug, info, warn or error"`
 	LogFormat string `json:"logFormat" help:"text or json"`

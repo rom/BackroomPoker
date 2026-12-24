@@ -1,6 +1,6 @@
 // JSON API client.
 
-import { t } from './i18n.js';
+import { t, tOr } from './i18n.js';
 
 async function call(method, path, body) {
   const opts = { method, headers: {}, credentials: 'same-origin', cache: 'no-store' };
@@ -17,7 +17,7 @@ async function call(method, path, body) {
   let data = null;
   try { data = await res.json(); } catch { /* empty */ }
   if (!res.ok) {
-    const err = new Error((data && data.error) || t('app.requestFailed', { status: res.status }));
+    const err = new Error((data && data.error && tOr(`err.${data.error}`, data.error)) || t('app.requestFailed', { status: res.status }));
     err.status = res.status;
     throw err;
   }
